@@ -495,7 +495,8 @@ namespace PartySheetV2 {
             float half        = isActive ? halfAct : halfInc;
             float cy          = curY + half;
 
-            auto* portrait = TextureManager::GetPortrait(actor);
+            auto* portrait = actor->IsPlayerRef() ? TextureManager::GetPlayerPortrait()
+                                                  : TextureManager::GetPortrait(actor);
 
             if (isActive) {
                 DrawDiamondBorder(dl, cx, cy, half + 5.0f * sc,
@@ -2298,8 +2299,13 @@ namespace PartySheetV2 {
                     DrawChangeChip(dl, sc, edge, stat.sinceOpen, stat.chipAlpha);
                 }
 
+                constexpr int kMaxSlotBadges = 4;
+                int badgesDrawn = dmgOrArmor >= 0.0f ? 1 : 0;
+
                 for (const auto& [enchantTex, enchantDmg, enchantType] : enchBadges) {
                     if (!enchantTex || enchantDmg <= 0.0f) continue;
+                    if (badgesDrawn >= kMaxSlotBadges) break;
+                    ++badgesDrawn;
                     char ebuf[16];
                     auto enchCat = BadgeStyle::ClassifyEnchant(enchantType);
                     switch (enchCat) {
@@ -2484,7 +2490,11 @@ namespace PartySheetV2 {
 
             auto WeaponEnchBadges = [&](const EquipmentStatResolver::WeaponDamage& wd) {
                 std::vector<EnchBadge> out;
-                for (const auto& e : wd.enchants) out.push_back({ EnchantTex(e.type), e.magnitude, e.type });
+                for (const auto& e : wd.enchants) {
+                    auto same = std::find_if(out.begin(), out.end(), [&](const EnchBadge& b) { return b.type == e.type; });
+                    if (same != out.end()) same->value += e.magnitude;
+                    else out.push_back({ EnchantTex(e.type), e.magnitude, e.type });
+                }
                 return out;
             };
 

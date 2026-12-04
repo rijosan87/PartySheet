@@ -459,12 +459,13 @@ namespace PartySheetV2::Tip {
         }
     }
 
-    inline std::vector<std::string> SpellDescriptions(const RE::MagicItem* spell) {
+    inline std::vector<std::string> SpellDescriptions(const RE::MagicItem* spell, bool describedOnly = false) {
         std::vector<std::string> out;
         if (!spell) return out;
         for (auto* eff : spell->effects) {
             auto* base = eff ? eff->baseEffect : nullptr;
             if (!base || base->data.flags.any(RE::EffectSetting::EffectSettingData::Flag::kHideInUI)) continue;
+            if (describedOnly && base->magicItemDescription.empty()) continue;
             auto d = DescribeEffect(base, DisplayMagnitude(base, eff->effectItem.magnitude),
                                     static_cast<float>(eff->effectItem.duration), false);
             if (!d.empty() && std::find(out.begin(), out.end(), d) == out.end()) out.push_back(std::move(d));
@@ -501,11 +502,23 @@ namespace PartySheetV2::Tip {
         if (wd.tempered) Mult("Stats.DmgTempering", {}, wd.otherMult);
         else             Mult("Stats.DmgOther", LocalizationManager::Get("Stats.DmgOtherNote"), wd.otherMult);
         Add(LocalizationManager::Get("Stats.DmgPhysical"), {}, "%.0f", wd.physical, kTextMain, true);
-        for (const auto& e : wd.enchants)
+        const size_t firstEnchLine = lines.size();
+        std::vector<std::pair<std::string, float>> enchSums;
+        for (const auto& e : wd.enchants) {
+            std::string key = e.type + "|" + e.name;
+            auto same = std::find_if(enchSums.begin(), enchSums.end(), [&](const auto& p) { return p.first == key; });
+            if (same != enchSums.end()) {
+                same->second += e.magnitude;
+                snprintf(buf, sizeof(buf), "+%.0f", same->second);
+                lines[firstEnchLine + (same - enchSums.begin())].value = buf;
+                continue;
+            }
+            enchSums.push_back({ std::move(key), e.magnitude });
             Add(e.name.empty() ? LocalizationManager::Get("Stats.DmgEnchant") : e.name, {}, "+%.0f",
                 e.magnitude, BadgeStyle::GetEnchantColors(e.type).border);
+        }
 
-        std::vector<std::string> footer = SpellDescriptions(enchant);
+        std::vector<std::string> footer = SpellDescriptions(enchant, true);
         AddPoisonLines(lines, footer, poison, poisonDoses);
         DrawSumTooltip(title, lines, sc, footer, hero);
     }

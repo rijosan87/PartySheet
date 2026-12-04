@@ -214,7 +214,7 @@ namespace WornGearStatResolver {
             }
         }
 
-        if (auto gear = GearCatalog::Get(actor)) {
+        if (auto gear = GearCatalog::Get(actor, GearCatalog::Need::Worn)) {
             for (const auto& row : gear->items) {
                 if (row.worn && row.key.baseID == armor->GetFormID() && row.statValue >= 0.0f) {
                     return row.statValue;

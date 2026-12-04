@@ -221,12 +221,6 @@ namespace HUDSymptoms {
                 if (marks && EffectCategories::PerkLowersAttackDamage(mgef->data.perk)) {
                     SetMark(s_snap.equip.any, isDisease);
                     s_snap.equip.any.cuts.push_back(MakeCause(eff, mgef, rec));
-                    static RE::FormID s_loggedPerk = 0;
-                    if (s_loggedPerk != mgef->data.perk->GetFormID()) {
-                        s_loggedPerk = mgef->data.perk->GetFormID();
-                        logger::info("[Symptoms] perk route: MGEF {:08X} '{}' perk {:08X} -> weapon damage mark",
-                            mgef->GetFormID(), mgef->GetFullName(), s_loggedPerk);
-                    }
                 }
             }
         }

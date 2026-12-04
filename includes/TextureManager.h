@@ -16,6 +16,8 @@ namespace TextureManager {
     bool GetTextureSize(ID3D11ShaderResourceView* srv, float& width, float& height);
     
     ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor);
+
+    ID3D11ShaderResourceView* GetPlayerPortrait();
     
     ID3D11ShaderResourceView* GetEffectIcon(const std::string& iconId);
     

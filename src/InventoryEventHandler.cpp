@@ -2,6 +2,7 @@
 // Processes inventory changes and updates caches.
 
 #include "../includes/InventoryEventHandler.h"
+#include "../includes/Utils/GearCatalog.h"
 #include "../includes/ImGui/WidgetPinnedItemsInternal.h"
 #include "../includes/ImGui/WidgetCollectiblesInternal.h"
 #include "../includes/ImGui/PlayerHUDEquipment.h"
@@ -14,6 +15,9 @@ namespace InventoryEvents {
         RE::BSTEventSource<RE::TESContainerChangedEvent>*)
     {
         if (!event) return RE::BSEventNotifyControl::kContinue;
+
+        GearCatalog::Invalidate(event->oldContainer);
+        GearCatalog::Invalidate(event->newContainer);
         if (!WidgetPinnedItems::g_Loaded && !WidgetCollectibles::g_Loaded)
             return RE::BSEventNotifyControl::kContinue;
         if (WidgetPinnedItems::g_PinnedItems.empty() && WidgetCollectibles::g_Collectibles.empty())

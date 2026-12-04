@@ -1,5 +1,7 @@
 #include "../includes/TextureManager.h"
 #include "../includes/SpellIconManager.h"
+#include "../includes/BackgroundManager.h"
+#include "../includes/Settings.h"
 #include <RE/Skyrim.h>
 #include <DirectXTex.h>
 #include <algorithm>
@@ -326,6 +328,17 @@ namespace TextureManager {
         const bool nameHasBolt = ammoName && ToLower(ammoName).find("bolt") != std::string::npos;
         const bool hasNonBoltFlag = ammo->GetRuntimeData().data.flags.all(RE::AMMO_DATA::Flag::kNonBolt);
         return nameHasBolt || !hasNonBoltFlag;
+    }
+
+    ID3D11ShaderResourceView* GetPlayerPortrait() {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) return nullptr;
+        const int pickedIndex = Settings::GetSingleton()->phPortraitIndex;
+        if (pickedIndex > 0) {
+            if (auto* picked = BackgroundManager::GetBackground(BackgroundManager::Type::PlayerPortrait, pickedIndex))
+                return picked;
+        }
+        return GetPortrait(player);
     }
     
     ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor) {

@@ -80,7 +80,10 @@ namespace GearCatalog {
         std::array<CardList, kCardCount> cards{};
         std::vector<InventoryItem>       items;
         bool                             canEquip = false;
+        bool                             wornOnly = false;
     };
+
+    enum class Need : std::uint8_t { Worn, Everything };
 
     Category Classify(RE::TESForm* form);
 
@@ -94,7 +97,7 @@ namespace GearCatalog {
 
     const char* CategoryIcon(Category category);
 
-    std::shared_ptr<const ActorGear> Get(RE::Actor* actor);
+    std::shared_ptr<const ActorGear> Get(RE::Actor* actor, Need need = Need::Everything);
 
     void Invalidate(RE::FormID actorID);
 

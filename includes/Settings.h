@@ -945,6 +945,9 @@ public:
     std::int32_t  phEffectHorizSpacing      = 20;
     std::int32_t  phEffectMaxPerColumn      = 6;
     std::int32_t  phEffectColumnDirection   = 0;
+    std::int32_t  phEffectStyle             = 0;
+    float         phEffectLabelScale        = 1.0f;
+    std::uint32_t phEffectLabelColor        = 0xFFF0F0F0;
     std::int32_t  phEffectAnchor            = 1;
     bool          phShowEffectTimer         = true;
     std::int32_t  phEffectTimerStyle        = 0;

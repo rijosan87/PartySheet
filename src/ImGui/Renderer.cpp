@@ -1195,7 +1195,14 @@ namespace ImGuiRenderer {
         ImGui::GetIO().MouseDrawCursor = false;
 
         auto* tex = TextureManager::GetTexture("Data\\Interface\\PartySheet\\Party\\cursor.png");
-        if (!tex) return;
+        if (!tex) {
+            static bool s_warnedMissing = false;
+            if (!s_warnedMissing) {
+                s_warnedMissing = true;
+                logger::warn("Cursor texture missing or unreadable: Data\\Interface\\PartySheet\\Party\\cursor.png, menu cursor will be invisible");
+            }
+            return;
+        }
 
         static float s_cursorW = 0.0f;
         static float s_cursorH = 0.0f;

@@ -139,7 +139,7 @@ namespace EquipmentStatResolver {
             const float known = wd.weaponBase * wd.skillMult * wd.fortifyMult * wd.perkMult;
 
             bool foundWorn = false;
-            if (auto gear = GearCatalog::Get(actor)) {
+            if (auto gear = GearCatalog::Get(actor, GearCatalog::Need::Worn)) {
                 const auto card = isLeftHand ? GearCatalog::Card::LeftHand : GearCatalog::Card::RightHand;
                 for (const auto& item : gear->cards[static_cast<std::size_t>(card)].items) {
                     if (!item.equipped || item.key.baseID != weapon->GetFormID() || item.statValue < 0.0f) continue;

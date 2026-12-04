@@ -1624,6 +1624,9 @@ void Settings::Load() {
     phEffectHorizSpacing      = GetPrivateProfileIntW(L"PlayerEffectWidget", L"HorizSpacing",      phEffectHorizSpacing,      presetPath);
     phEffectMaxPerColumn      = GetPrivateProfileIntW(L"PlayerEffectWidget", L"MaxPerColumn",      phEffectMaxPerColumn,      presetPath);
     phEffectColumnDirection   = GetPrivateProfileIntW(L"PlayerEffectWidget", L"ColumnDirection",   phEffectColumnDirection,   presetPath);
+    phEffectStyle             = std::clamp((int)GetPrivateProfileIntW(L"PlayerEffectWidget", L"Style", phEffectStyle, presetPath), 0, 1);
+    phEffectLabelScale        = std::clamp(GetPrivateProfileFloat100(L"PlayerEffectWidget", L"LabelScale", phEffectLabelScale, presetPath), 0.5f, 2.5f);
+    phEffectLabelColor        = GetPrivateProfileHex(L"PlayerEffectWidget", L"LabelColor", phEffectLabelColor, presetPath);
     phEffectAnchor            = GetPrivateProfileIntW(L"PlayerEffectWidget", L"Anchor",            phEffectAnchor,            presetPath);
     phShowEffectTimer         = GetPrivateProfileIntW(L"PlayerEffectWidget", L"ShowTimer",         phShowEffectTimer         ? 1 : 0, presetPath) != 0;
     phEffectTimerStyle        = GetPrivateProfileIntW(L"PlayerEffectWidget", L"TimerStyle",        phEffectTimerStyle,        presetPath);
@@ -3084,6 +3087,9 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"HorizSpacing",     toWStr(phEffectHorizSpacing).c_str(),     presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"MaxPerColumn",     toWStr(phEffectMaxPerColumn).c_str(),     presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"ColumnDirection",  toWStr(phEffectColumnDirection).c_str(),  presetPath);
+    WritePrivateProfileStringW(L"PlayerEffectWidget", L"Style",            toWStr(phEffectStyle).c_str(),            presetPath);
+    WritePrivateProfileStringW(L"PlayerEffectWidget", L"LabelScale",       toWStr(static_cast<int>(std::lround(phEffectLabelScale * 100))).c_str(), presetPath);
+    { wchar_t hb[16]; swprintf_s(hb, L"%08X", phEffectLabelColor); WritePrivateProfileStringW(L"PlayerEffectWidget", L"LabelColor", hb, presetPath); }
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"Anchor",           toWStr(phEffectAnchor).c_str(),           presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"ShowTimer",        toWStr(phShowEffectTimer         ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"TimerStyle",       toWStr(phEffectTimerStyle).c_str(),       presetPath);

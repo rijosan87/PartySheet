@@ -17,6 +17,7 @@ namespace PerkModifiers {
         if (!actor || !weapon || !player || !actor->Is3DLoaded()) return perkMult;
         RE::BGSEntryPoint::HandleEntryPoint(RE::BGSEntryPoint::ENTRY_POINT::kModAttackDamage,
             actor, weapon, static_cast<RE::Actor*>(player), &perkMult);
+        if (perkMult <= 0.0f) perkMult = 1.0f;
         return perkMult;
     }
 

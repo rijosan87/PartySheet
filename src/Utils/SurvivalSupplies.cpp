@@ -1,10 +1,12 @@
 #include "../../includes/Utils/SurvivalSupplies.h"
-#include "../../includes/Utils/GearCatalog.h"
 
 #include <RE/Skyrim.h>
+#include <SKSE/SKSE.h>
 
 #include <cstring>
 #include <algorithm>
+#include <chrono>
+#include <mutex>
 #include <unordered_map>
 #include <vector>
 
@@ -187,39 +189,77 @@ namespace SurvivalSupplies {
         template <std::size_t N>
         bool Contains(const RE::FormID (&list)[N], RE::FormID id) { return IndexIn(list, id) >= 0; }
 
-        std::shared_ptr<const GearCatalog::ActorGear> PlayerGear()
+        Totals CountNow(RE::PlayerCharacter* player)
+        {
+            Totals t;
+            const auto& tk = GetTentKeywords();
+            const auto& mf = GetModForms();
+            const auto counts = player->GetInventoryCounts([](RE::TESBoundObject& o) {
+                return o.Is(RE::FormType::AlchemyItem) || o.Is(RE::FormType::Misc) || o.Is(RE::FormType::Light);
+            });
+            for (const auto& [obj, count] : counts) {
+                if (!obj || count <= 0) continue;
+                const RE::FormID id = obj->GetFormID();
+                if (id == kFirewood || Contains(mf.fuel, id)) { t.firewood += count; continue; }
+                if (Contains(mf.bedding, id)) { t.tents += count; continue; }
+                if (int sips = IndexIn(mf.waterskin, id); sips >= 0) { t.waterskinSips += (sips + 1) * count; continue; }
+                if (auto* light = obj->As<RE::TESObjectLIGH>()) {
+                    if (light->CanBeCarried()) t.torches += count;
+                    continue;
+                }
+                if (auto* misc = obj->As<RE::TESObjectMISC>()) {
+                    if (tk.item && misc->HasKeyword(tk.item)) t.tents += count;
+                    continue;
+                }
+                const Fix f = Classify(id);
+                if (f.dirtyWater) t.dirtyWater += count;
+                else if (f.hunger) t.food += count;
+                else if (f.thirst) t.drinks += count;
+            }
+            return t;
+        }
+
+        using Clock = std::chrono::steady_clock;
+        constexpr auto kRecountInterval = std::chrono::milliseconds(1000);
+
+        std::mutex        g_lock;
+        Totals            g_totals;
+        Clock::time_point g_counted{};
+        bool              g_pending = false;
+
+        void Recount()
         {
             auto* player = RE::PlayerCharacter::GetSingleton();
-            return player ? GearCatalog::Get(player) : nullptr;
+            const auto started = Clock::now();
+            const Totals t = player ? CountNow(player) : Totals{};
+            logger::debug("[Supplies] recount {:.2f}ms", std::chrono::duration<double, std::milli>(Clock::now() - started).count());
+            std::lock_guard lk(g_lock);
+            g_totals = t;
+            g_pending = false;
         }
     }
 
     Totals Count()
     {
+        const auto now = Clock::now();
         Totals t;
-        auto gear = PlayerGear();
-        if (!gear) return t;
-        const auto& tk = GetTentKeywords();
-        const auto& mf = GetModForms();
-        for (const auto& it : gear->items) {
-            const RE::FormID id = it.key.baseID;
-            if (id == kFirewood || Contains(mf.fuel, id)) { t.firewood += it.count; continue; }
-            if (Contains(mf.bedding, id)) { t.tents += it.count; continue; }
-            if (int sips = IndexIn(mf.waterskin, id); sips >= 0) { t.waterskinSips += (sips + 1) * it.count; continue; }
-            if (auto* light = RE::TESForm::LookupByID<RE::TESObjectLIGH>(id); light && light->CanBeCarried()) {
-                t.torches += it.count;
-                continue;
+        bool queue = false;
+        {
+            std::lock_guard lk(g_lock);
+            t = g_totals;
+            if (!g_pending && now - g_counted >= kRecountInterval) {
+                g_pending = true;
+                g_counted = now;
+                queue = true;
             }
-            if (tk.item && it.type == GearCatalog::ItemType::Misc) {
-                auto* misc = RE::TESForm::LookupByID<RE::TESObjectMISC>(it.key.baseID);
-                if (misc && misc->HasKeyword(tk.item)) t.tents += it.count;
-                continue;
             }
-            if (it.type != GearCatalog::ItemType::Food && it.type != GearCatalog::ItemType::Potion) continue;
-            const Fix f = Classify(it.key.baseID);
-            if (f.dirtyWater) t.dirtyWater += it.count;
-            else if (f.hunger) t.food += it.count;
-            else if (f.thirst) t.drinks += it.count;
+        if (queue) {
+            if (auto* tasks = SKSE::GetTaskInterface()) {
+                tasks->AddTask([]() { Recount(); });
+            } else {
+                std::lock_guard lk(g_lock);
+                g_pending = false;
+            }
         }
         return t;
     }

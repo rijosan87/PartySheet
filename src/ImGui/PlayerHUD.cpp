@@ -469,10 +469,8 @@ namespace PlayerHUD {
                     if (!portrait) {
                         if (auto* sprite = GetPlayerSpriteFrame(spriteUVMin, spriteUVMax))
                             portrait = sprite;
-                        if (!portrait && settings->phPortraitIndex > 0)
-                            portrait = BackgroundManager::GetBackground(BackgroundManager::Type::PlayerPortrait, settings->phPortraitIndex);
                         if (!portrait)
-                            portrait = TextureManager::GetPortrait(player);
+                            portrait = TextureManager::GetPlayerPortrait();
                     }
                 }
                 if (portrait) {

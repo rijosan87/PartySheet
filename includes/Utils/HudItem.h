@@ -44,6 +44,9 @@ namespace HudItem {
         bool    showCount = true;
         float   alpha = 1.0f;
         bool    pulseBad = true;
+        bool    statusTintsLabel = true;
+        float   countScale = 0.85f;
+        ImVec2  countOffset{ 0.0f, 0.0f };
 
         std::uint32_t normalColor = 0xFF8FB8E0;
         std::uint32_t warningColor = 0xFFE0B050;
@@ -104,7 +107,7 @@ namespace HudItem {
         HUDDraw::BadgeStyle badge = style.countBadge;
         ImFont* font = FontOf(style);
         badge.font = font;
-        badge.fontScale = FontSizeOf(style) * 0.85f / font->LegacySize;
+        badge.fontScale = FontSizeOf(style) * style.countScale / font->LegacySize;
         badge.alpha *= style.alpha;
         return badge;
     }
@@ -293,9 +296,10 @@ namespace HudItem {
         const float textX = Outward(discCenter.x, radius + style.padX, style);
         const float top = discCenter.y - text.y * 0.5f;
         const ImVec2 label = TextSize(style, fx.fontSize, item.label);
+        const std::uint32_t labelColor = style.statusTintsLabel ? StatusColor(item.status, style) : style.normalColor;
         if (HasText(item.label))
             HUDDraw::DrawTextStyled(dl, ImVec2(TextLeft(textX, label.x, style), top),
-                                    ArgbToPacked(FadeArgb(StatusColor(item.status, style), style.alpha)), item.label, fx);
+                                    ArgbToPacked(FadeArgb(labelColor, style.alpha)), item.label, fx);
         if (ShowsDescription(item, style)) {
             fx.fontSize *= style.descriptionScale;
             const ImVec2 description = TextSize(style, fx.fontSize, item.description);
@@ -379,8 +383,9 @@ namespace HudItem {
         const float radius = style.discSize * 0.5f;
         constexpr int kTopLeftCorner = 0;
         constexpr int kTopRightCorner = 1;
-        const float cornerX = style.growLeft ? discCenter.x + radius : discCenter.x - radius;
-        HUDDraw::DrawBadge(dl, ImVec2(cornerX, discCenter.y - radius),
+        const float cornerX = (style.growLeft ? discCenter.x + radius : discCenter.x - radius)
+                            + (style.growLeft ? -style.countOffset.x : style.countOffset.x);
+        HUDDraw::DrawBadge(dl, ImVec2(cornerX, discCenter.y - radius + style.countOffset.y),
                            style.growLeft ? kTopRightCorner : kTopLeftCorner, countText, badge);
     }
 

@@ -18,13 +18,19 @@ namespace GearCatalog {
         using Clock = std::chrono::steady_clock;
 
         constexpr auto kRefreshInterval = std::chrono::milliseconds(1000);
+        constexpr auto kFullHold = std::chrono::seconds(3);
 
         struct Entry {
             std::shared_ptr<const ActorGear> gear;
             Clock::time_point                requested{};
+            Clock::time_point                fullWanted{};
             bool                             pending = false;
             bool                             dirty = false;
         };
+
+        bool IsWornEntry(const RE::InventoryEntryData* entry) {
+            return entry && (entry->IsWorn(false) || entry->IsWorn(true));
+        }
 
         std::mutex                               g_lock;
         std::unordered_map<RE::FormID, Entry>    g_cache;
@@ -276,12 +282,27 @@ namespace GearCatalog {
             });
         }
 
-        void BuildCards(RE::Actor* actor, ActorGear& gear) {
+        PreviewContext MakeContext(RE::Actor* actor) {
             PreviewContext ctx;
             ctx.actor = actor;
             ctx.player = RE::PlayerCharacter::GetSingleton();
             ctx.isPlayer = actor->IsPlayerRef();
             if (auto* currentAmmo = actor->GetCurrentAmmo()) ctx.ammoBase = currentAmmo->GetRuntimeData().data.damage;
+            return ctx;
+        }
+
+        void AddGearInstance(ActorGear& gear, RE::TESBoundObject* obj, GearItem item, const Instance& inst, LeftMode leftMode) {
+            if (auto* weapon = obj->As<RE::TESObjectWEAP>()) {
+                AddWeaponInstance(gear, item, inst, weapon, leftMode);
+            } else if (auto* armor = obj->As<RE::TESObjectARMO>()) {
+                AddArmorInstance(gear, item, inst, armor, leftMode);
+            } else if (leftMode == LeftMode::OneHandAndOffHand) {
+                AddToCard(gear, Card::LeftHand, obj, std::move(item), inst.wornRight || inst.wornLeft);
+            }
+        }
+
+        void BuildCards(RE::Actor* actor, ActorGear& gear) {
+            const PreviewContext ctx = MakeContext(actor);
 
             const LeftMode leftMode = LeftModeFor(actor);
             gear.cards[static_cast<std::size_t>(Card::LeftHand)].interactive = leftMode != LeftMode::Blocked;
@@ -301,15 +322,7 @@ namespace GearCatalog {
 
                 for (const auto& inst : CollectInstances(obj, entry.get(), count)) {
                     GearItem item;
-                    if (!FillItem(item, ctx, obj, inst)) continue;
-
-                    if (auto* weapon = obj->As<RE::TESObjectWEAP>()) {
-                        AddWeaponInstance(gear, item, inst, weapon, leftMode);
-                    } else if (auto* armor = obj->As<RE::TESObjectARMO>()) {
-                        AddArmorInstance(gear, item, inst, armor, leftMode);
-                    } else if (leftMode == LeftMode::OneHandAndOffHand) {
-                        AddToCard(gear, Card::LeftHand, obj, std::move(item), inst.wornRight || inst.wornLeft);
-                    }
+                    if (FillItem(item, ctx, obj, inst)) AddGearInstance(gear, obj, std::move(item), inst, leftMode);
                 }
             }
 
@@ -373,11 +386,7 @@ namespace GearCatalog {
         }
 
         void BuildItems(RE::Actor* actor, ActorGear& gear) {
-            PreviewContext ctx;
-            ctx.actor = actor;
-            ctx.player = RE::PlayerCharacter::GetSingleton();
-            ctx.isPlayer = actor->IsPlayerRef();
-            if (auto* currentAmmo = actor->GetCurrentAmmo()) ctx.ammoBase = currentAmmo->GetRuntimeData().data.damage;
+            const PreviewContext ctx = MakeContext(actor);
 
             constexpr RE::FormID kGold = 0xF;
             auto inv = actor->GetInventory([](RE::TESBoundObject& o) { return o.GetFormID() != kGold; });
@@ -420,14 +429,45 @@ namespace GearCatalog {
             });
         }
 
-        void Rebuild(RE::ActorHandle handle, RE::FormID actorID) {
+        void BuildWorn(RE::Actor* actor, ActorGear& gear) {
+            const PreviewContext ctx = MakeContext(actor);
+            const LeftMode leftMode = LeftModeFor(actor);
+            gear.cards[static_cast<std::size_t>(Card::LeftHand)].interactive = leftMode != LeftMode::Blocked;
+
+            auto* changes = actor->GetInventoryChanges();
+            if (!changes || !changes->entryList) return;
+            for (auto* entry : *changes->entryList) {
+                auto* obj = entry ? entry->object : nullptr;
+                if (!obj || obj->IsAmmo() || !IsWornEntry(entry) || !IsListable(obj)) continue;
+                if (Classify(obj) == Category::None) continue;
+
+                constexpr int kListedCopiesOnly = 0;
+                for (const auto& inst : CollectInstances(obj, entry, kListedCopiesOnly)) {
+                    if (!inst.wornRight && !inst.wornLeft) continue;
+                    GearItem item;
+                    if (FillItem(item, ctx, obj, inst)) AddGearInstance(gear, obj, std::move(item), inst, leftMode);
+                    InventoryItem row;
+                    if (FillRow(row, ctx, obj, inst)) gear.items.push_back(std::move(row));
+                }
+            }
+        }
+
+        void Rebuild(RE::ActorHandle handle, RE::FormID actorID, bool wornOnly) {
+            const auto started = Clock::now();
             std::shared_ptr<ActorGear> gear;
             if (auto actorPtr = handle.get()) {
                 auto* actor = actorPtr.get();
                 gear = std::make_shared<ActorGear>();
                 gear->canEquip = actor->Is3DLoaded() && (actor->IsPlayerRef() || !actor->IsInCombat());
+                gear->wornOnly = wornOnly;
+                if (wornOnly) {
+                    BuildWorn(actor, *gear);
+                } else {
                 BuildCards(actor, *gear);
                 BuildItems(actor, *gear);
+                }
+                logger::debug("[GearCatalog] rebuild {} {:08X} {:.2f}ms, {} rows", wornOnly ? "worn" : "full", actorID,
+                              std::chrono::duration<double, std::milli>(Clock::now() - started).count(), gear->items.size());
             }
 
             std::lock_guard lk(g_lock);
@@ -576,7 +616,7 @@ namespace GearCatalog {
         }
     }
 
-    std::shared_ptr<const ActorGear> Get(RE::Actor* actor) {
+    std::shared_ptr<const ActorGear> Get(RE::Actor* actor, Need need) {
         if (!actor) return nullptr;
 
         const RE::FormID actorID = actor->GetFormID();
@@ -584,23 +624,30 @@ namespace GearCatalog {
 
         std::shared_ptr<const ActorGear> snapshot;
         bool                             queue = false;
+        bool                             wornOnly = false;
         {
             std::lock_guard lk(g_lock);
             auto& e = g_cache[actorID];
+            if (need == Need::Everything) e.fullWanted = now;
+            const bool wantFull = e.fullWanted.time_since_epoch().count() && now - e.fullWanted < kFullHold;
             snapshot = e.gear;
-            const bool stale = !e.gear || e.dirty || now - e.requested >= kRefreshInterval;
+            const bool tooThin = e.gear && e.gear->wornOnly && wantFull;
+            const bool timedOut = !wantFull && now - e.requested >= kRefreshInterval;
+            const bool stale = !e.gear || e.dirty || tooThin || timedOut;
             if (!e.pending && stale) {
                 e.pending = true;
                 e.dirty = false;
                 e.requested = now;
                 queue = true;
+                wornOnly = !wantFull;
             }
         }
+        if (need == Need::Everything && snapshot && snapshot->wornOnly) snapshot = nullptr;
 
         if (queue) {
             auto* tasks = SKSE::GetTaskInterface();
             if (tasks) {
-                tasks->AddTask([handle = actor->GetHandle(), actorID]() { Rebuild(handle, actorID); });
+                tasks->AddTask([handle = actor->GetHandle(), actorID, wornOnly]() { Rebuild(handle, actorID, wornOnly); });
             } else {
                 std::lock_guard lk(g_lock);
                 g_cache[actorID].pending = false;
