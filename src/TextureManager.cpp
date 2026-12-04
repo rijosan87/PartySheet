@@ -1,6 +1,7 @@
 #include "../includes/TextureManager.h"
 #include "../includes/SpellIconManager.h"
 #include "../includes/BackgroundManager.h"
+#include "../includes/LivePortraitsBridge.h"
 #include "../includes/Settings.h"
 #include <RE/Skyrim.h>
 #include <DirectXTex.h>
@@ -333,6 +334,9 @@ namespace TextureManager {
     ID3D11ShaderResourceView* GetPlayerPortrait() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) return nullptr;
+        if (Settings::GetSingleton()->phPortraitLive) {
+            if (auto* live = LivePortraitsBridge::GetPortrait(player)) return live;
+        }
         const int pickedIndex = Settings::GetSingleton()->phPortraitIndex;
         if (pickedIndex > 0) {
             if (auto* picked = BackgroundManager::GetBackground(BackgroundManager::Type::PlayerPortrait, pickedIndex))
@@ -343,6 +347,11 @@ namespace TextureManager {
     
     ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor) {
         if (!actor) return nullptr;
+
+        // Live Portraits (optional): falls through to the image portraits while LP builds or is off.
+        if (const auto* s = Settings::GetSingleton(); actor->IsPlayerRef() ? s->phPortraitLive : s->livePortraitsParty) {
+            if (auto* live = LivePortraitsBridge::GetPortrait(actor)) return live;
+        }
         
         std::string name = actor->GetDisplayFullName();
         if (!name.empty() && IsASCII(name)) {
