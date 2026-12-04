@@ -81,6 +81,7 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 2.0.17 SOURCES
     src/ImGui/FollowerHUD.cpp
     src/EffectCategories.cpp
     src/TextureManager.cpp
+    src/LivePortraitsBridge.cpp
     src/ImGui/PartySheet.cpp
     src/ImGui/PartySheetV2.cpp
     src/ImGui/PartySheetV2Camera.cpp
