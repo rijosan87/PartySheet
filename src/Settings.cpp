@@ -1620,6 +1620,7 @@ void Settings::Load() {
     phEffectMaxIcons          = GetPrivateProfileIntW(L"PlayerEffectWidget", L"MaxIcons",          phEffectMaxIcons,          presetPath);
     phEffectMinDuration       = GetPrivateProfileIntW(L"PlayerEffectWidget", L"MinDuration",       phEffectMinDuration,       presetPath);
     phEffectMaxDuration       = GetPrivateProfileIntW(L"PlayerEffectWidget", L"MaxDuration",       phEffectMaxDuration,       presetPath);
+    phEffectHideUntimed       = GetPrivateProfileIntW(L"PlayerEffectWidget", L"HideUntimed",       phEffectHideUntimed ? 1 : 0, presetPath) != 0;
     phEffectVertSpacing       = GetPrivateProfileIntW(L"PlayerEffectWidget", L"VertSpacing",       phEffectVertSpacing,       presetPath);
     phEffectHorizSpacing      = GetPrivateProfileIntW(L"PlayerEffectWidget", L"HorizSpacing",      phEffectHorizSpacing,      presetPath);
     phEffectMaxPerColumn      = GetPrivateProfileIntW(L"PlayerEffectWidget", L"MaxPerColumn",      phEffectMaxPerColumn,      presetPath);
@@ -3083,6 +3084,7 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"MaxIcons",         toWStr(phEffectMaxIcons).c_str(),         presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"MinDuration",      toWStr(phEffectMinDuration).c_str(),      presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"MaxDuration",      toWStr(phEffectMaxDuration).c_str(),      presetPath);
+    WritePrivateProfileStringW(L"PlayerEffectWidget", L"HideUntimed",      toWStr(phEffectHideUntimed ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"VertSpacing",      toWStr(phEffectVertSpacing).c_str(),      presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"HorizSpacing",     toWStr(phEffectHorizSpacing).c_str(),     presetPath);
     WritePrivateProfileStringW(L"PlayerEffectWidget", L"MaxPerColumn",     toWStr(phEffectMaxPerColumn).c_str(),     presetPath);

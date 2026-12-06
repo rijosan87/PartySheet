@@ -941,6 +941,7 @@ public:
     std::int32_t  phEffectMaxIcons          = 16;
     std::int32_t  phEffectMinDuration       = 2;
     std::int32_t  phEffectMaxDuration       = 600;
+    bool          phEffectHideUntimed       = true;
     std::int32_t  phEffectVertSpacing       = 40;
     std::int32_t  phEffectHorizSpacing      = 20;
     std::int32_t  phEffectMaxPerColumn      = 6;

@@ -11,7 +11,6 @@
 #include "../../includes/TextureManager.h"
 #include "../../includes/Utils/ColorUtils.h"
 #include "../../includes/HUDVisibility.h"
-#include "../../includes/PlayerStatus.h"
 
 #include <imgui.h>
 #include <imgui_impl_dx11.h>
@@ -168,9 +167,7 @@ namespace PlayerHUDEffects {
             names.push_back(effect.name);
             times.push_back(effect.duration > 0.0f ? FormatTime(effect.timeRemaining) : "");
             char value[16] = "";
-            const float amount = effect.needAmount > 0.0f ? effect.needAmount : effect.magnitude;
-            if (settings->phShowEffectMagnitude && amount >= 1.0f)
-                snprintf(value, sizeof(value), effect.needPercent ? "%.0f%%" : "%.0f", amount);
+            if (settings->phShowEffectMagnitude) EffectIconRenderer::FormatMagnitude(effect, value, sizeof(value));
             values.push_back(value);
 
             HudItem::Content item;
@@ -229,7 +226,8 @@ namespace PlayerHUDEffects {
         flow.corner = static_cast<HUDFlow::Corner>(std::clamp(settings->phEffectAnchor, 0, 3));
         flow.axis = HUDFlow::Axis::Vertical;
         flow.wrapCount = settings->phEffectMaxPerColumn;
-        flow.gapX = flow.gapY = 4.0f * scale;
+        flow.gapX = ScalePx(static_cast<float>(settings->phEffectHorizSpacing));
+        flow.gapY = ScalePx(static_cast<float>(settings->phEffectVertSpacing));
 
         std::vector<ImVec2> sizes;
         for (const auto& item : items) sizes.push_back(HudItem::Measure(item, style));
@@ -263,13 +261,24 @@ namespace PlayerHUDEffects {
         const ImVec2 windowPos = ImGui::GetWindowPos();
         ImDrawList* dl = ImGui::GetWindowDrawList();
         dl->PushClipRect(ImVec2(0.0f, 0.0f), ImGui::GetIO().DisplaySize, false);
+        constexpr int kRingLayer = 0;
+        constexpr int kRowLayer = 1;
+        ImDrawListSplitter layers;
+        layers.Split(dl, 2);
+        layers.SetCurrentChannel(dl, kRowLayer);
         HudItem::ListResult list;
         if (!emptyPreview)
             list = HudItem::DrawList(dl, HUDFlow::AnchorFromTopLeft(windowPos, contentSize, flow.corner), items, style, flow);
+        layers.SetCurrentChannel(dl, kRingLayer);
+        if (settings->phShowEffectTimer) {
+            for (std::size_t i = 0; i < list.discCenters.size() && i < effects.size(); ++i)
+                DrawDiscTimer(dl, list.discCenters[i], style.discSize, effects[i]);
+        }
+        layers.Merge(dl);
         const bool growLeft = HUDFlow::AwayFromAnchor(flow.corner).x < 0.0f;
-        for (std::size_t i = 0; i < list.discCenters.size() && i < effects.size(); ++i) {
-            if (settings->phShowEffectTimer) DrawDiscTimer(dl, list.discCenters[i], style.discSize, effects[i]);
-            if (settings->phEffectShowSourceBadge) DrawDiscSourceBadge(dl, list.discCenters[i], style.discSize, effects[i], growLeft);
+        if (settings->phEffectShowSourceBadge) {
+            for (std::size_t i = 0; i < list.discCenters.size() && i < effects.size(); ++i)
+                DrawDiscSourceBadge(dl, list.discCenters[i], style.discSize, effects[i], growLeft);
         }
         dl->PopClipRect();
         ImGui::Dummy(contentSize);
@@ -295,13 +304,10 @@ namespace PlayerHUDEffects {
         if (!player || !player->Is3DLoaded()) return;
         if (MenuUtils::ShouldBlockOverlay()) return;
 
-        auto transformState = PlayerStatus::GetTransformState();
-        if (transformState != PlayerStatus::TransformState::None) return;
-
         auto effects = EffectIconRenderer::GetActiveEffectsInfo(
             player, settings->phEffectMaxIcons,
             settings->phEffectMinDuration, settings->phEffectMaxDuration, settings->hudHideManagedSummonEffects,
-            ShownElsewhere());
+            ShownElsewhere(), settings->phEffectHideUntimed);
         if (effects.empty() && !allowDrag) return;
 
         int effectCount = static_cast<int>(effects.size());

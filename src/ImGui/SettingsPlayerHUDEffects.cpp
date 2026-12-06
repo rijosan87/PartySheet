@@ -49,17 +49,16 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::SliderInt("Max Icons##phEffMax",           &settings->phEffectMaxIcons,     1, 32);
         ImGui::SliderInt("Wrap After##phEffPerCol",       &settings->phEffectMaxPerColumn, 1, 16);
         ImGui::SliderInt("Min Duration (s)##phEffMinDur", &settings->phEffectMinDuration,  0, 60);
-        ImGui::SliderInt("Max Duration (m)##phEffMaxDur", &settings->phEffectMaxDuration,  0, 600);
+        ImGui::SliderInt("Max Duration (minutes)##phEffMaxDur", &settings->phEffectMaxDuration,  0, 600);
+        ImGui::Checkbox("Hide Effects Without a Timer##phEffHideUntimed", &settings->phEffectHideUntimed);
     }
 
     static void IconGroup(Settings* settings, bool listStyle)
     {
         Group("Icons");
         ImGui::SliderInt("Icon Size##phEffIcon", &settings->phEffectIconSize, 16, 128);
-        if (!listStyle) {
             ImGui::SliderInt("Vert Spacing##phEffVSpc",  &settings->phEffectVertSpacing,  0, 64);
             ImGui::SliderInt("Horiz Spacing##phEffHSpc", &settings->phEffectHorizSpacing, 0, 64);
-        }
 
         ImGui::TextDisabled("Icon Depth");
         ImGui::Checkbox("Duotone##phEffDepthDuo", &settings->phEffectDepthDuotone);  ImGui::SameLine();

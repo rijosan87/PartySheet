@@ -100,7 +100,8 @@ namespace EffectIconRenderer {
     }
 
     inline std::vector<EffectDisplayInfo> GetActiveEffectsInfo(RE::Actor* actor, int maxEffects, int minDuration = 0, int maxDuration = 0, bool hideManagedSummons = false,
-                                                                const std::function<bool(const EffectAttribution::GroupKey&)>& skipGroup = {}) {
+                                                                const std::function<bool(const EffectAttribution::GroupKey&)>& skipGroup = {},
+                                                                bool hideUntimed = false) {
         std::vector<EffectDisplayInfo> results;
         if (!actor) return results;
 
@@ -131,13 +132,15 @@ namespace EffectIconRenderer {
             if (!EffectAttribution::ShowsOnHud(EffectAttribution::ClassOf(actor, effect))) continue;
             const bool untimed = effect->duration <= 0;
 
+            if (untimed && hideUntimed) continue;
+
             float timeRemaining = untimed ? 0.0f : effect->duration - effect->elapsedSeconds;
             if (!untimed && timeRemaining <= 0) continue;
 
             if (!untimed && minDuration > 0 && effect->duration < static_cast<float>(minDuration))
                 continue;
 
-            if (maxDuration > 0 && effect->duration > static_cast<float>(maxDuration * 60))
+            if (!untimed && maxDuration > 0 && timeRemaining > static_cast<float>(maxDuration * 60))
                 continue;
 
             if (hideManagedSummons && FollowerHUD::ShouldHideSummonEffect(actor->GetFormID(),
@@ -189,6 +192,17 @@ namespace EffectIconRenderer {
         int   magnitudeOffsetY     = 0;
         HUDDraw::IconFx iconFx = { false, false, false, false, false, 2, 0xC80A080C };
     };
+
+    inline bool FormatMagnitude(const EffectDisplayInfo& effect, char* out, std::size_t outSize) {
+        const bool  hasNeedCut = effect.needAmount >= 0.5f;
+        const float amount     = hasNeedCut ? effect.needAmount : effect.magnitude;
+        if (!hasNeedCut && amount < 1.0f) return false;
+        const int  value    = static_cast<int>(hasNeedCut ? std::round(amount) : amount);
+        const bool percent  = hasNeedCut ? effect.needPercent : EffectCategories::IsPercentageMagnitude(effect.primaryAV);
+        const bool negative = effect.isHostile || EffectCategories::IsNegativeArchetype(effect.archetype);
+        snprintf(out, outSize, negative ? (percent ? "-%d%%" : "-%d") : (percent ? "+%d%%" : "+%d"), value);
+        return true;
+    }
 
     inline bool DrawEffectIcon(
         const EffectDisplayInfo& effect,
@@ -297,14 +311,8 @@ namespace EffectIconRenderer {
                                         reinterpret_cast<ImTextureID>(sourceIcon), badgeArgb, badgeFx);
             }
         }
-
-        const bool  hasNeedCut  = effect.needAmount >= 0.5f;
-        const float shownAmount = hasNeedCut ? effect.needAmount : effect.magnitude;
-        if (opt.showMagnitude && (hasNeedCut || shownAmount >= 1.0f)) {
             char  magText[16];
-            int   magInt = static_cast<int>(hasNeedCut ? std::round(shownAmount) : shownAmount);
-            bool  isPct = hasNeedCut ? effect.needPercent : EffectCategories::IsPercentageMagnitude(effect.primaryAV);
-            snprintf(magText, sizeof(magText), isNegative ? (isPct ? "-%d%%" : "-%d") : (isPct ? "+%d%%" : "+%d"), magInt);
+        if (opt.showMagnitude && FormatMagnitude(effect, magText, sizeof(magText))) {
 
             ImFont* font     = ImGui::GetFont();
             float   fontSize = font->LegacySize * opt.magnitudeScale;

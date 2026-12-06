@@ -50,7 +50,15 @@ namespace EffectAttribution {
             }
         }
 
+        bool IsCastPower(const RE::SpellItem* spell) {
+            if (!spell) return false;
+            using ST = RE::MagicSystem::SpellType;
+            const auto type = spell->GetSpellType();
+            return type == ST::kPower || type == ST::kLesserPower || type == ST::kVoicePower;
+        }
+
         EffectClass ClassFor(const Record& r) {
+            if (IsCastPower(r.spellItem) && r.duration > 0.0f) return EffectClass::Timed;
             switch (r.kind) {
             case OwnerKind::Equipment: return EffectClass::Gear;
             case OwnerKind::Disease:
