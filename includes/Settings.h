@@ -510,6 +510,9 @@ public:
 
     // Animated portrait sprite sheet (player-sprites.png in Portraits folder).
     bool          phPortraitAnimEnabled = true;
+    // Live Portraits (optional DLL): live 3D portrait of the player / of everyone else.
+    bool          phPortraitLive        = false;
+    bool          livePortraitsParty    = false;
     float         phPortraitAnimFps     = 6.0f;
     std::int32_t  phPortraitAnimCols    = 8;
     std::int32_t  phPortraitAnimRows    = 8;

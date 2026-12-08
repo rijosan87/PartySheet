@@ -3,6 +3,7 @@
 #include "../../includes/ImGui/PlayerHUD.h"
 #include "../../includes/ImGui/FollowerHUD.h"
 #include "../../includes/BackgroundManager.h"
+#include "../../includes/LivePortraitsBridge.h"
 #include "../../includes/ImGui/PlayerHUDEquipment.h"
 #include "../../includes/ImGui/PlayerHUDResistances.h"
 #include "../../includes/ImGui/PlayerHUDResources.h"
@@ -581,14 +582,17 @@ namespace ImGuiRenderer::SettingsUI {
                 ImGui::TextDisabled("Content / Shape");
                 ImGui::Spacing();
 
-                enum class PortraitStyle { Auto, Custom, Animated, Emblem };
+                enum class PortraitStyle { Auto, Custom, Animated, Emblem, Live };
+                const bool lpAvailable = LivePortraitsBridge::Available();
                 PortraitStyle style = settings->phPortraitMode == 1  ? PortraitStyle::Emblem
+                                       : (settings->phPortraitLive && lpAvailable) ? PortraitStyle::Live
                                        : settings->phPortraitAnimEnabled ? PortraitStyle::Animated
                                        : settings->phPortraitIndex > 0   ? PortraitStyle::Custom
                                                                           : PortraitStyle::Auto;
                 int styleInt = static_cast<int>(style);
-                static const char* portraitStyles[] = { "Auto", "Custom Image", "Animated", "Level Emblem" };
-                if (SettingsWidgets::SegmentedPicker("Portrait Style##phPortraitStyle", &styleInt, portraitStyles, 4)) {
+                static const char* portraitStyles[] = { "Auto", "Custom Image", "Animated", "Level Emblem", "Live Portrait" };
+                if (SettingsWidgets::SegmentedPicker("Portrait Style##phPortraitStyle", &styleInt, portraitStyles, lpAvailable ? 5 : 4)) {
+                    settings->phPortraitLive = false;
                     switch (static_cast<PortraitStyle>(styleInt)) {
                     case PortraitStyle::Animated:
                         settings->phPortraitMode = 0;
@@ -606,6 +610,12 @@ namespace ImGuiRenderer::SettingsUI {
                         break;
                     case PortraitStyle::Emblem:
                         settings->phPortraitMode = 1;
+                        break;
+                    case PortraitStyle::Live:
+                        settings->phPortraitMode = 0;
+                        settings->phPortraitAnimEnabled = false;
+                        settings->phPortraitIndex = 0;
+                        settings->phPortraitLive = true;
                         break;
                     }
                     style = static_cast<PortraitStyle>(styleInt);
@@ -627,6 +637,14 @@ namespace ImGuiRenderer::SettingsUI {
                     ImVec4 c = ColorUtils::ArgbToVec4(settings->phEmblemFillColor);
                     if (ImGui::ColorEdit4("Emblem Color##phEmblemFillColor", reinterpret_cast<float*>(&c), kPHArgb))
                         settings->phEmblemFillColor = ColorUtils::Vec4ToArgb(c);
+                } else if (style == PortraitStyle::Live) {
+                    ImGui::TextDisabled("Live 3D portrait from Live Portraits; framing, lighting and motion\nfollow its own settings. Shows the image portrait while it builds.");
+                }
+                if (lpAvailable) {
+                    if (ImGui::Checkbox("Live portraits for followers##livePortraitsParty", &settings->livePortraitsParty) && !settings->livePortraitsParty)
+                        LivePortraitsBridge::Clear();
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Followers, mounts and other characters in Party Sheet use Live Portraits\ninstead of the images in Data\\Interface\\PartySheet\\Portraits.");
                 }
                 ImGui::Unindent(20.0f);
 

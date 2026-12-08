@@ -45,6 +45,7 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include "../includes/InventoryEventHandler.h"
 #include "../includes/PlayerStatus.h"
 #include "../includes/PNGIIBridge.h"
+#include "../includes/LivePortraitsBridge.h"
 #include "../includes/HUDVisibility.h"
 #include "../includes/PartySheetStateAPIInternal.h"
 
@@ -744,6 +745,7 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                     ImGuiRenderer::Install();
                     InputHooks::InstallInputHooks();
                     PNGIIBridge::Init();            // Optional PNG Icon Injector glyph API.
+                    LivePortraitsBridge::Init();    // Optional Live Portraits API.
                     break;
 
                 case SKSE::MessagingInterface::kPostPostLoad:
@@ -761,6 +763,7 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                 case SKSE::MessagingInterface::kPreLoadGame:
                     PartySheetV2Camera::Exit();
                     PNGIIBridge::Clear();
+                    LivePortraitsBridge::Clear();
                     RecentEquips::Clear();
                     break;
 
@@ -789,6 +792,7 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                     PlayerHUD::Init();
                     PlayerStatus::InvalidateCache();
                     PNGIIBridge::Clear();
+                    LivePortraitsBridge::Clear();
                     PlayerHUDEquipment::MarkSlotsDirty();
                     FollowerCombatHold::Clear();
                     RecentEquips::Clear();

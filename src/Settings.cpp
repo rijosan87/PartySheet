@@ -466,6 +466,8 @@ void Settings::Load() {
     phPortraitFrameIndex   = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitFrameIndex",   phPortraitFrameIndex,   presetPath);
     phPortraitIndex        = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitIndex",         phPortraitIndex,        presetPath);
     phPortraitAnimEnabled  = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimEnabled", phPortraitAnimEnabled ? 1 : 0, presetPath) != 0;
+    phPortraitLive         = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitLive",        phPortraitLive ? 1 : 0,        presetPath) != 0;
+    livePortraitsParty     = GetPrivateProfileIntW(L"PlayerHUD", L"LivePortraitsParty",  livePortraitsParty ? 1 : 0,    presetPath) != 0;
     phPortraitAnimFps      = static_cast<float>(GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimFps", static_cast<int>(phPortraitAnimFps), presetPath));
     phPortraitAnimCols     = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimCols",   phPortraitAnimCols,   presetPath);
     phPortraitAnimRows     = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimRows",   phPortraitAnimRows,   presetPath);
@@ -2106,6 +2108,8 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitHitShake",     toWStr(phPortraitHitShake ? 1 : 0).c_str(),         presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitHitFlash",     toWStr(phPortraitHitFlash ? 1 : 0).c_str(),         presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimEnabled", toWStr(phPortraitAnimEnabled ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerHUD", L"PortraitLive",        toWStr(phPortraitLive ? 1 : 0).c_str(),        presetPath);
+    WritePrivateProfileStringW(L"PlayerHUD", L"LivePortraitsParty",  toWStr(livePortraitsParty ? 1 : 0).c_str(),    presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimFps",    toWStr(static_cast<int>(phPortraitAnimFps)).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimCols",   toWStr(phPortraitAnimCols).c_str(),   presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimRows",   toWStr(phPortraitAnimRows).c_str(),   presetPath);
