@@ -21,4 +21,5 @@ namespace ImGuiRenderer::SettingsUI {
     void RenderPlayerHUDEffectsSection(Settings* settings, const ImVec2& displaySize);
     void RenderHUDVisibilitySection(Settings* settings);
     void RenderScalingSection(Settings* settings);
+    void RenderEnemyHUDSection();
 }

@@ -582,25 +582,19 @@ namespace ImGuiRenderer::SettingsUI {
                 ImGui::TextDisabled("Content / Shape");
                 ImGui::Spacing();
 
-                enum class PortraitStyle { Auto, Custom, Animated, Emblem, Live };
+                enum class PortraitStyle { Auto, Custom, Emblem, Live };
                 const bool lpAvailable = LivePortraitsBridge::Available();
                 PortraitStyle style = settings->phPortraitMode == 1  ? PortraitStyle::Emblem
                                        : (settings->phPortraitLive && lpAvailable) ? PortraitStyle::Live
-                                       : settings->phPortraitAnimEnabled ? PortraitStyle::Animated
                                        : settings->phPortraitIndex > 0   ? PortraitStyle::Custom
                                                                           : PortraitStyle::Auto;
                 int styleInt = static_cast<int>(style);
-                static const char* portraitStyles[] = { "Auto", "Custom Image", "Animated", "Level Emblem", "Live Portrait" };
-                if (SettingsWidgets::SegmentedPicker("Portrait Style##phPortraitStyle", &styleInt, portraitStyles, lpAvailable ? 5 : 4)) {
+                static const char* portraitStyles[] = { "Auto", "Custom Image", "Level Emblem", "Live Portrait" };
+                if (SettingsWidgets::SegmentedPicker("Portrait Style##phPortraitStyle", &styleInt, portraitStyles, lpAvailable ? 4 : 3)) {
                     settings->phPortraitLive = false;
                     switch (static_cast<PortraitStyle>(styleInt)) {
-                    case PortraitStyle::Animated:
-                        settings->phPortraitMode = 0;
-                        settings->phPortraitAnimEnabled = true;
-                        break;
                     case PortraitStyle::Auto:
                         settings->phPortraitMode = 0;
-                        settings->phPortraitAnimEnabled = false;
                         settings->phPortraitIndex = 0;
                         break;
                     case PortraitStyle::Custom:
@@ -622,14 +616,7 @@ namespace ImGuiRenderer::SettingsUI {
                 }
 
                 ImGui::Indent(20.0f);
-                if (style == PortraitStyle::Animated) {
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    int animFps = static_cast<int>(settings->phPortraitAnimFps);
-                    if (ImGui::SliderInt("##phPortraitAnimFps", &animFps, 1, 15, "Animation Speed %d fps"))
-                        settings->phPortraitAnimFps = static_cast<float>(animFps);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Playback frames per second. Loop time = frames / fps.\nLower = calmer; higher = busier. 6-8 suits an idle portrait.\nGrid layout is set in the INI (PortraitAnimCols/Rows/Frames).");
-                } else if (style == PortraitStyle::Custom) {
+                if (style == PortraitStyle::Custom) {
                     if (settings->phPortraitIndex < 1) settings->phPortraitIndex = 1;
                     ImGuiRenderer::RenderBackgroundPicker("PHPortraitPicker", settings->phPortraitIndex, BackgroundManager::Type::PlayerPortrait);
                     if (ImGui::IsItemHovered()) ImGui::SetTooltip("Select a portrait override from Data\\Interface\\PartySheet\\Portraits\\Portrait-N.png");
@@ -637,14 +624,10 @@ namespace ImGuiRenderer::SettingsUI {
                     ImVec4 c = ColorUtils::ArgbToVec4(settings->phEmblemFillColor);
                     if (ImGui::ColorEdit4("Emblem Color##phEmblemFillColor", reinterpret_cast<float*>(&c), kPHArgb))
                         settings->phEmblemFillColor = ColorUtils::Vec4ToArgb(c);
-                } else if (style == PortraitStyle::Live) {
-                    ImGui::TextDisabled("Live 3D portrait from Live Portraits; framing, lighting and motion\nfollow its own settings. Shows the image portrait while it builds.");
                 }
                 if (lpAvailable) {
                     if (ImGui::Checkbox("Live portraits for followers##livePortraitsParty", &settings->livePortraitsParty) && !settings->livePortraitsParty)
                         LivePortraitsBridge::Clear();
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Followers, mounts and other characters in Party Sheet use Live Portraits\ninstead of the images in Data\\Interface\\PartySheet\\Portraits.");
                 }
                 ImGui::Unindent(20.0f);
 

@@ -379,6 +379,13 @@ namespace HUDDraw {
     inline int RotateBegin(ImDrawList* dl) { return dl->VtxBuffer.Size; }
     void RotateEnd(ImDrawList* dl, int startVtx, const ImVec2& center, float degrees);
 
+    struct LayerFx {
+        float alpha = 1.0f;
+        float dim = 0.0f;
+    };
+    inline int LayerBegin(ImDrawList* dl) { return dl->VtxBuffer.Size; }
+    void LayerEnd(ImDrawList* dl, int startVtx, const LayerFx& fx);
+
     ImVec2 RotatedExtent(float w, float h, float degrees);
 
 }

@@ -1888,6 +1888,25 @@ namespace HUDDraw {
 }
     }
 
+    void LayerEnd(ImDrawList* dl, int startVtx, const LayerFx& fx)
+    {
+        if (fx.alpha >= 1.0f && fx.dim <= 0.0f) return;
+        const float alpha = std::clamp(fx.alpha, 0.0f, 1.0f);
+        const float dim = std::clamp(fx.dim, 0.0f, 1.0f);
+        for (int i = startVtx; i < dl->VtxBuffer.Size; ++i) {
+            ImU32& col = dl->VtxBuffer[i].col;
+            float r = static_cast<float>((col >> IM_COL32_R_SHIFT) & 0xFF);
+            float g = static_cast<float>((col >> IM_COL32_G_SHIFT) & 0xFF);
+            float b = static_cast<float>((col >> IM_COL32_B_SHIFT) & 0xFF);
+            const float a = static_cast<float>((col >> IM_COL32_A_SHIFT) & 0xFF) * alpha;
+            const float grey = (r * 0.3f + g * 0.59f + b * 0.11f) * 0.55f;
+            r += (grey - r) * dim;
+            g += (grey - g) * dim;
+            b += (grey - b) * dim;
+            col = IM_COL32(static_cast<int>(r), static_cast<int>(g), static_cast<int>(b), static_cast<int>(a));
+        }
+    }
+
     ImVec2 RotatedExtent(float w, float h, float degrees)
     {
         const float rad = degrees * 3.14159265f / 180.0f;

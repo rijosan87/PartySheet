@@ -117,6 +117,18 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 2.0.17 SOURCES
     src/Utils/RecentEquips.cpp
     src/Utils/GearSwitcher.cpp
     src/Utils/FollowerCombatHold.cpp
+    src/Utils/HudPanel.cpp
+    src/Utils/EnemyKind.cpp
+    src/Utils/VanillaEnemyBar.cpp
+    src/ImGui/EnemyTargetSettings.cpp
+    src/ImGui/EnemyTargetData.cpp
+    src/ImGui/EnemyTargetFrame.cpp
+    src/ImGui/SettingsEnemyTarget.cpp
+    src/Utils/EnemyScan.cpp
+    src/Utils/EnemyList.cpp
+    src/Utils/EnemyEvents.cpp
+    src/Utils/TargetPicker.cpp
+    src/Utils/CombatTarget.cpp
     src/ImGui/WidgetStableMount.cpp
     src/ImGui/WidgetHorsePicker.cpp
     src/ImGui/WidgetCollectibles.cpp

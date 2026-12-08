@@ -1,4 +1,6 @@
 #include "../../includes/Utils/SurvivalState.h"
+#include "../../includes/Utils/EnemyList.h"
+#include "../../includes/Utils/CombatTarget.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/InputHandler.h"
 #include "../../includes/ImGui/FollowerHUD.h"
@@ -24,6 +26,8 @@
 #include "../../includes/ImGui/PlayerHUDEnvironment.h"
 #include "../../includes/ImGui/PlayerHUDDisease.h"
 #include "../../includes/ImGui/RendererSections.h"
+#include "../../includes/ImGui/EnemyTargetData.h"
+#include "../../includes/ImGui/EnemyTargetFrame.h"
 #include "../../includes/Settings.h"
 #include "../../includes/PerfStats.h"
 #include "../../includes/TextureManager.h"
@@ -826,6 +830,8 @@ namespace ImGuiRenderer {
                 SettingsUI::RenderFollowerHUDSection(settings, io.DisplaySize);
 
                 SettingsUI::RenderPlayerHUDSection(settings, io.DisplaySize);
+
+                SettingsUI::RenderEnemyHUDSection();
                 
                 SettingsUI::RenderPartySheetSection(settings);
                 
@@ -897,6 +903,7 @@ namespace ImGuiRenderer {
                     if (settings->enablePlayerHud && settings->phSuppliesEnable)                PlayerHUDSupplies::RenderPreview();
                     if (settings->enablePlayerHud && settings->phEnvEnable)                     PlayerHUDEnvironment::RenderPreview();
                 if (settings->enablePlayerHud && settings->enablePlayerDiseaseWidget)       PlayerHUDDisease::RenderPreview();
+                    EnemyTargetFrame::RenderPreview();
                 }
 
                 if (Settings::GetSingleton()->enableCharacterSheet && CharacterSheet::GetSingleton()->IsVisible()) {
@@ -972,6 +979,9 @@ namespace ImGuiRenderer {
 
             if (!g_MenuVisible && g_Initialized) {
                 SurvivalState::Tick();
+                EnemyList::Tick();
+                CombatTarget::Tick();
+                EnemyTargetData::Tick();
                 
                 if (PartySheet::IsVisible()) {
                     g_LastPSVisibleTime = std::chrono::steady_clock::now();
@@ -1064,6 +1074,9 @@ namespace ImGuiRenderer {
                         if (PerfStats::g_Enabled) ++PerfStats::g_Current.imguiRenderPasses;
 
                         PlayerHUDDisease::RenderHUD();
+                        if (PerfStats::g_Enabled) ++PerfStats::g_Current.imguiRenderPasses;
+
+                        EnemyTargetFrame::RenderHUD();
                         if (PerfStats::g_Enabled) ++PerfStats::g_Current.imguiRenderPasses;
                     }
                 }

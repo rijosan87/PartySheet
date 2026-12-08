@@ -1,5 +1,6 @@
 #include "../includes/Settings.h"
 #include "../includes/SettingsIni.h"
+#include "../includes/ImGui/EnemyTargetSettings.h"
 #include "../includes/Utils/HUDDraw.h"
 
 #include <Windows.h>
@@ -1680,6 +1681,8 @@ void Settings::Load() {
     hvTriggerPinnedItems     = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerPinnedItems",     hvTriggerPinnedItems     ? 1 : 0, presetPath) != 0;
     hvTriggerStableMount     = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerStableMount",     hvTriggerStableMount     ? 1 : 0, presetPath) != 0;
 
+    EnemyTargetSettings::Load();
+
     SettingsIni::EndLoad();
 }
 
@@ -3145,6 +3148,8 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerCollectibles",    toWStr(hvTriggerCollectibles    ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerPinnedItems",     toWStr(hvTriggerPinnedItems     ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerStableMount",     toWStr(hvTriggerStableMount     ? 1 : 0).c_str(), presetPath);
+
+    EnemyTargetSettings::Save();
 
    // logger::info("Settings saved to PartySheet.ini");
     SettingsIni::EndSave();

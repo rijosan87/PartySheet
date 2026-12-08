@@ -9,6 +9,11 @@
 #include <spdlog/sinks/basic_file_sink.h>
 
 #include "../includes/Utils/SurvivalState.h"
+#include "../includes/Utils/EnemyList.h"
+#include "../includes/ImGui/EnemyTargetData.h"
+#include "../includes/Utils/EnemyKind.h"
+#include "../includes/Utils/EnemyEvents.h"
+#include "../includes/Utils/CombatTarget.h"
 
 #include "BuildInfo.h"
 
@@ -667,6 +672,10 @@ static void LoadCallback(SKSE::SerializationInterface* serde) {
 static void RevertCallback(SKSE::SerializationInterface*) {
     FollowerCombatHold::Clear();
     SurvivalState::Clear();
+    EnemyList::Clear();
+    CombatTarget::Clear();
+    EnemyTargetData::Clear();
+    EnemyKind::Clear();
 }
 
 extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
@@ -812,6 +821,8 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                     FollowerCombatHold::Install();
 
                     SurvivalState::Install();
+
+                    EnemyEvents::Install();
 
                     MenuFrameworkPage::Register();
 

@@ -99,4 +99,36 @@ namespace SettingsWidgets {
         return r;
     }
 
+    struct CheckItem {
+        const char* label;
+        bool*       value;
+        const char* tooltip = nullptr;
+    };
+
+    inline bool CheckboxGrid(const CheckItem items[], int count)
+    {
+        const ImGuiStyle& style = ImGui::GetStyle();
+        float columnWidth = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            const float width = ImGui::GetFrameHeight() + style.ItemInnerSpacing.x + ImGui::CalcTextSize(items[i].label, nullptr, true).x;
+            if (width > columnWidth) columnWidth = width;
+
+}
+        const float gap = style.ItemSpacing.x * 2.0f;
+        const float available = ImGui::GetContentRegionAvail().x;
+        int columns = static_cast<int>((available + gap) / (columnWidth + gap));
+        if (columns < 1) columns = 1;
+
+        bool changed = false;
+        for (int i = 0; i < count; ++i) {
+            if (i % columns != 0) {
+                const float lastWidth = ImGui::GetItemRectSize().x;
+                ImGui::SameLine(0.0f, columnWidth - lastWidth + gap);
+            }
+            changed |= ImGui::Checkbox(items[i].label, items[i].value);
+            if (items[i].tooltip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items[i].tooltip);
+        }
+        return changed;
+    }
+
 }
