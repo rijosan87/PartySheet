@@ -1454,8 +1454,8 @@ namespace HUDDraw {
                 const float glossA0 = (std::max)(a0, -kPi);
                 const float glossA1 = (std::min)(fillEnd, 0.0f);
                 if (glossA1 > glossA0) {
-                    dl->PathArcTo(center, s.radius + thick * 0.5f, glossA0, glossA1, nSeg);
-                    dl->PathStroke(IM_COL32(255, 255, 255, 0x2E), 0, thick * 0.3f);
+                    dl->PathArcTo(center, s.radius + thick * 0.25f, glossA0, glossA1, nSeg);
+                    dl->PathStroke(IM_COL32(255, 255, 255, 0x2E), 0, thick * 0.2f);
                 }
             }
         }

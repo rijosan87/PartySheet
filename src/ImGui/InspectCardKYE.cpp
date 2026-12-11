@@ -295,9 +295,9 @@ namespace InspectCardKYE {
             illusion *= magical_resistance_high; drain *= magical_resistance_high;
         }
         auto classifyPhys = [&](float v, const char* label, float low, float high) {
-            if (v <= high)        out.push_back({label, ResistTier::HighlyResistant});
-            else if (v <= low)    out.push_back({label, ResistTier::Resistant});
-            else if (v > 1.05f)   out.push_back({label, ResistTier::Weak});
+            if (v <= high)        out.push_back({label, ResistTier::HighlyResistant, v});
+            else if (v <= low)    out.push_back({label, ResistTier::Resistant, v});
+            else if (v > 1.05f)   out.push_back({label, ResistTier::Weak, v});
         };
         auto classifyPct = [&](float v, const char* label, float low, float high) {
             if (high > 0.0f && v >= high && v > 5.0f)
@@ -322,12 +322,12 @@ namespace InspectCardKYE {
             classifyPct(poison,    "Poison",    a_magical_percent_low, a_magical_percent_high);
             classifyPct(disease,   "Disease",   a_magical_percent_low, a_magical_percent_high);
             classifyPhys(sneak,    "Sneak",    aL, aH);
-            if (drain <= a_magical_resistance_high)     out.push_back({"Drain", ResistTier::HighlyResistant});
-            else if (drain <= a_magical_resistance_low) out.push_back({"Drain", ResistTier::Resistant});
-            else if (drain > 1.05f)                     out.push_back({"Drain", ResistTier::Weak});
-            if (illusion <= a_magical_resistance_high)     out.push_back({"Illusion", ResistTier::HighlyResistant});
-            else if (illusion <= a_magical_resistance_low) out.push_back({"Illusion", ResistTier::Resistant});
-            else if (illusion > 1.05f)                     out.push_back({"Illusion", ResistTier::Weak});
+            if (drain <= a_magical_resistance_high)     out.push_back({"Drain", ResistTier::HighlyResistant, drain});
+            else if (drain <= a_magical_resistance_low) out.push_back({"Drain", ResistTier::Resistant, drain});
+            else if (drain > 1.05f)                     out.push_back({"Drain", ResistTier::Weak, drain});
+            if (illusion <= a_magical_resistance_high)     out.push_back({"Illusion", ResistTier::HighlyResistant, illusion});
+            else if (illusion <= a_magical_resistance_low) out.push_back({"Illusion", ResistTier::Resistant, illusion});
+            else if (illusion > 1.05f)                     out.push_back({"Illusion", ResistTier::Weak, illusion});
         } else {
             classifyPhys(blade,    "Blade",    pl, ph);
             classifyPhys(blunt,    "Blunt",    pl, ph);
@@ -342,12 +342,12 @@ namespace InspectCardKYE {
             classifyPct(poison,    "Poison",    magical_percent_low, magical_percent_high);
             classifyPct(disease,   "Disease",   magical_percent_low, magical_percent_high);
             classifyPhys(sneak,    "Sneak",    pl, ph);
-            if (drain <= magical_resistance_high)     out.push_back({"Drain", ResistTier::HighlyResistant});
-            else if (drain <= magical_resistance_low) out.push_back({"Drain", ResistTier::Resistant});
-            else if (drain > 1.05f)                   out.push_back({"Drain", ResistTier::Weak});
-            if (illusion <= magical_resistance_high)     out.push_back({"Illusion", ResistTier::HighlyResistant});
-            else if (illusion <= magical_resistance_low) out.push_back({"Illusion", ResistTier::Resistant});
-            else if (illusion > 1.05f)                   out.push_back({"Illusion", ResistTier::Weak});
+            if (drain <= magical_resistance_high)     out.push_back({"Drain", ResistTier::HighlyResistant, drain});
+            else if (drain <= magical_resistance_low) out.push_back({"Drain", ResistTier::Resistant, drain});
+            else if (drain > 1.05f)                   out.push_back({"Drain", ResistTier::Weak, drain});
+            if (illusion <= magical_resistance_high)     out.push_back({"Illusion", ResistTier::HighlyResistant, illusion});
+            else if (illusion <= magical_resistance_low) out.push_back({"Illusion", ResistTier::Resistant, illusion});
+            else if (illusion > 1.05f)                   out.push_back({"Illusion", ResistTier::Weak, illusion});
         }
         if (actor->HasKeywordString("ActorTypeUndead"))
             out.push_back({"Sun", ResistTier::Weak});

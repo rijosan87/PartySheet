@@ -15,7 +15,8 @@ namespace HUDVisibility {
         PinnedItems     = 5,
         StableMount     = 6,
         PlayerLocation  = 7,
-        Count           = 8
+        PlayerSupplies  = 8,
+        Count           = 9
     };
 
     void Update(float deltaTime);

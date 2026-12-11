@@ -94,6 +94,7 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 2.0.17 SOURCES
     src/ImGui/PartySheetV2StatusModal.cpp
     src/ImGui/InspectCard.cpp
     src/ImGui/InspectCardKYE.cpp
+    src/ImGui/InspectCardGold.cpp
     src/ImGui/CharacterSheet.cpp
     src/Utils/BarRenderer.cpp
     src/Utils/HUDDraw.cpp
@@ -133,6 +134,7 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 2.0.17 SOURCES
     src/ImGui/WidgetHorsePicker.cpp
     src/ImGui/WidgetCollectibles.cpp
     src/ImGui/WidgetPinnedItems.cpp
+    src/ImGui/InspectHint.cpp
     src/ImGui/PlayerHUDResistances.cpp
     src/ImGui/PlayerHUDResources.cpp
     src/ImGui/SettingsHotkeys.cpp

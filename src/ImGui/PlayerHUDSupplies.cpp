@@ -6,6 +6,7 @@
 #include "../../includes/MenuUtils.h"
 #include "../../includes/LocalizationManager.h"
 #include "../../includes/UIAnimation.h"
+#include "../../includes/HUDVisibility.h"
 #include "../../includes/Utils/HudItem.h"
 #include "../../includes/Utils/SurvivalState.h"
 #include "../../includes/Utils/SurvivalSupplies.h"
@@ -29,6 +30,7 @@ namespace PlayerHUDSupplies {
     namespace {
 
         bool g_ForcePos = false;
+        ImVec2 g_ContentSize(0.0f, 0.0f);
 
         constexpr float kMessageIn = 0.25f;
         constexpr float kMessageHold = 2.0f;
@@ -158,7 +160,7 @@ namespace PlayerHUDSupplies {
             return rows;
         }
 
-        void TickMessage(Row& row, bool allowMessages)
+        bool TickMessage(Row& row, bool allowMessages)
         {
             using Clock = std::chrono::steady_clock;
             static std::unordered_map<std::string, Clock::time_point> changedAt;
@@ -170,17 +172,18 @@ namespace PlayerHUDSupplies {
                 changedAt[row.key] = Clock::now();
                 lastDelta[row.key] = static_cast<int>(std::lround(change.delta));
             }
-            if (!allowMessages) return;
+            if (!allowMessages) return change.changed;
 
             auto it = changedAt.find(row.key);
-            if (it == changedAt.end()) return;
+            if (it == changedAt.end()) return change.changed;
             const float age = std::chrono::duration<float>(Clock::now() - it->second).count();
             row.messageProgress = UIAnimation::AgeFade(age, kMessageIn, kMessageHold, kMessageOut);
-            if (row.messageProgress <= 0.0f) return;
+            if (row.messageProgress <= 0.0f) return change.changed;
 
             char text[96];
             snprintf(text, sizeof(text), "%+d %s", lastDelta[row.key], row.name.c_str());
             row.message = text;
+            return change.changed;
         }
 
         bool UsesPennant() { return Settings::GetSingleton()->phSuppliesStyle == 1; }
@@ -200,7 +203,7 @@ namespace PlayerHUDSupplies {
             const float scale = Scale();
             HudItem::Style style;
             style.font = ImGui::GetFont();
-            style.fontSize = style.font->LegacySize * settings->phSurvivalLabelScale * scale;
+            style.fontSize = style.font->LegacySize * (static_cast<float>(settings->phSuppliesNameScale) / 100.0f) * scale;
             style.discSize = 46.0f * scale;
             style.iconSize = 30.0f * scale;
             style.discBorderWidth = settings->phSuppliesBorderWidth > 0
@@ -259,8 +262,15 @@ namespace PlayerHUDSupplies {
                 rows = BuildRows(snapshot);
             else if (allowDrag)
                 rows = SampleRows();
-            for (Row& row : rows)
-                TickMessage(row, settings->phSuppliesShowMessages && !allowDrag);
+            bool countChanged = false;
+            bool supplyMissing = false;
+            for (Row& row : rows) {
+                countChanged |= TickMessage(row, settings->phSuppliesShowMessages && !allowDrag);
+                supplyMissing |= row.status == HudItem::Status::Bad;
+            }
+            if (!allowDrag && (countChanged || supplyMissing))
+                HUDVisibility::Trigger(HUDVisibility::WidgetID::PlayerSupplies);
+            if (!allowDrag && !HUDVisibility::IsVisible(HUDVisibility::WidgetID::PlayerSupplies)) return;
             if (rows.empty()) return;
 
             std::vector<HudItem::Content> items;
@@ -283,13 +293,14 @@ namespace PlayerHUDSupplies {
             flow.axis = static_cast<HUDFlow::Axis>(settings->phSuppliesLayout);
             flow.maxItems = settings->phSuppliesMaxItems;
             flow.wrapCount = settings->phSuppliesWrapAfter;
-            flow.gapX = flow.gapY = static_cast<float>(settings->phSurvivalCardSpacing) * Scale();
+            flow.gapX = flow.gapY = static_cast<float>(settings->phSuppliesSpacing) * Scale();
 
             HudItem::Style style = BuildStyle();
 
             std::vector<ImVec2> sizes;
             for (const auto& item : items) sizes.push_back(HudItem::Measure(item, style));
             const ImVec2 contentSize = HUDFlow::Arrange(sizes, flow).size;
+            g_ContentSize = contentSize;
             const ImVec2 anchor(static_cast<float>(settings->phSuppliesPosX), static_cast<float>(settings->phSuppliesPosY));
 
             static ImVec2 lastSize(-1.0f, -1.0f);
@@ -339,6 +350,17 @@ namespace PlayerHUDSupplies {
 
     void ForceReposition() { g_ForcePos = true; }
 
+    void KeepPlaceOnAnchorChange(int oldAnchor)
+    {
+        auto* settings = Settings::GetSingleton();
+        const ImVec2 oldPos(static_cast<float>(settings->phSuppliesPosX), static_cast<float>(settings->phSuppliesPosY));
+        const ImVec2 topLeft = HUDFlow::TopLeftFromAnchor(oldPos, g_ContentSize, static_cast<HUDFlow::Corner>(oldAnchor));
+        const ImVec2 newPos = HUDFlow::AnchorFromTopLeft(topLeft, g_ContentSize, static_cast<HUDFlow::Corner>(settings->phSuppliesAnchor));
+        settings->phSuppliesPosX = static_cast<int>(std::lround(newPos.x));
+        settings->phSuppliesPosY = static_cast<int>(std::lround(newPos.y));
+        g_ForcePos = true;
+    }
+
     void RenderHUD()
     {
         auto* settings = Settings::GetSingleton();
@@ -352,6 +374,7 @@ namespace PlayerHUDSupplies {
         RenderWindow(false);
         ImGui::EndFrame();
         ImGui::Render();
+        HUDVisibility::ApplyAlphaToDrawData(HUDVisibility::GetAlpha(HUDVisibility::WidgetID::PlayerSupplies));
         ImGuiRenderer::RenderToBoundTarget(ImGui::GetDrawData());
     }
 

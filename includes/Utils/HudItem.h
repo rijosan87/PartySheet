@@ -47,6 +47,8 @@ namespace HudItem {
         bool    statusTintsLabel = true;
         float   countScale = 0.85f;
         ImVec2  countOffset{ 0.0f, 0.0f };
+        bool    countBelow = false;
+        bool    statusRing = true;
 
         std::uint32_t normalColor = 0xFF8FB8E0;
         std::uint32_t warningColor = 0xFFE0B050;
@@ -337,7 +339,7 @@ namespace HudItem {
                                     FadeArgb(item.color ? item.color : 0xFFFFFFFF, style.alpha), style.iconFx);
         }
 
-        const std::uint32_t border = item.status == Status::Normal ? style.discBorderColor : StatusColor(item.status, style);
+        const std::uint32_t border = item.status == Status::Normal || !style.statusRing ? style.discBorderColor : StatusColor(item.status, style);
         if (style.discBorderWidth > 0.0f) {
             const float inset = style.discBorderWidth * 0.5f;
             const float half = radius - inset;
@@ -383,6 +385,12 @@ namespace HudItem {
         const float radius = style.discSize * 0.5f;
         constexpr int kTopLeftCorner = 0;
         constexpr int kTopRightCorner = 1;
+        if (style.countBelow) {
+            const ImVec2 plate = HUDDraw::MeasureBadge(countText, badge);
+            HUDDraw::DrawBadge(dl, ImVec2(discCenter.x - plate.x * 0.5f + style.countOffset.x, discCenter.y + radius - plate.y * 0.5f + style.countOffset.y),
+                               kTopLeftCorner, countText, badge);
+            return;
+        }
         const float cornerX = (style.growLeft ? discCenter.x + radius : discCenter.x - radius)
                             + (style.growLeft ? -style.countOffset.x : style.countOffset.x);
         HUDDraw::DrawBadge(dl, ImVec2(cornerX, discCenter.y - radius + style.countOffset.y),

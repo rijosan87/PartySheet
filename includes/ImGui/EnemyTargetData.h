@@ -52,6 +52,8 @@ namespace EnemyTargetData {
         std::string     name;
         std::uint16_t   level = 0;
         float           health = 0.0f;
+        float           healthCurrent = 0.0f;
+        float           healthMax = 0.0f;
         bool            aimed = false;
     };
 

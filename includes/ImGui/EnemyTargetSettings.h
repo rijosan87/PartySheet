@@ -20,6 +20,8 @@ namespace EnemyTargetSettings {
         std::int32_t  barStyle = 4;
         std::uint32_t healthColor = 0xFFB8322A;
         bool          showHealthText = true;
+        std::int32_t  tilesPerSide = 3;
+        std::int32_t  tileGap = 8;
 
         bool          showPortrait = true;
         bool          showResources = true;

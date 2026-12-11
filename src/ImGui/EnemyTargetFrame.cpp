@@ -41,6 +41,8 @@ namespace EnemyTargetFrame {
         constexpr ImU32 kTypeGrey = IM_COL32(169, 163, 154, 255);
         constexpr ImU32 kDark = IM_COL32(8, 9, 12, 242);
 
+        float s_bandHeight = 0.0f;
+
         struct Context {
             const EnemyTargetData::Snapshot&   data;
             const EnemyTargetSettings::Values& settings;
@@ -80,12 +82,6 @@ namespace EnemyTargetFrame {
             fx.fontSize = a_size;
             fx.duotone = a_duotone;
             HUDDraw::DrawTextStyled(a_drawList, a_pos, a_color, a_text, fx);
-        }
-
-        void FillDiamond(ImDrawList* a_drawList, ImVec2 a_center, float a_half, ImU32 a_color)
-        {
-            a_drawList->AddQuadFilled(ImVec2(a_center.x, a_center.y - a_half), ImVec2(a_center.x + a_half, a_center.y),
-                                      ImVec2(a_center.x, a_center.y + a_half), ImVec2(a_center.x - a_half, a_center.y), a_color);
         }
 
         void FadeRuleLeft(ImDrawList* a_drawList, float a_x0, float a_x1, float a_y, ImU32 a_color, float a_thickness)
@@ -215,6 +211,9 @@ namespace EnemyTargetFrame {
                 style.iconSize = kIcon * s;
                 style.discSize = style.iconSize * (46.0f / 30.0f);
                 style.pulseBad = false;
+                style.countBelow = true;
+                style.statusRing = false;
+                style.warningColor = style.badColor;
                 style.countBadge = HUDDraw::BadgePresetStyle(HUDDraw::BadgePreset_Plain);
                 HUDDraw::TintBadge(style.countBadge, 0xE7444341);
                 return style;
@@ -234,7 +233,9 @@ namespace EnemyTargetFrame {
                 const HudItem::Style style = StyleFor(a_context);
                 std::vector<ImVec2> sizes;
                 for (const auto& item : a_items) sizes.push_back(HudItem::Measure(item, style));
-                return HUDFlow::Arrange(sizes, FlowFor(a_context)).size;
+                ImVec2 size = HUDFlow::Arrange(sizes, FlowFor(a_context)).size;
+                size.y += 8.0f * a_context.scale;
+                return size;
             }
 
             void Draw(ImDrawList* a_drawList, ImVec2 a_topLeft, const std::vector<HudItem::Content>& a_items, const Context& a_context)
@@ -254,7 +255,7 @@ namespace EnemyTargetFrame {
                     HudItem::Content item;
                     item.icon = reinterpret_cast<ImTextureID>(TextureManager::GetPartyIcon(resist.icon));
                     item.value = resist.plate.c_str();
-                    if (resist.tier == ResistTier::Weak) item.status = HudItem::Status::Bad;
+                    if (resist.tier == ResistTier::Weak) item.status = HudItem::Status::Warning;
                     if (resist.tier == ResistTier::Immune) item.alpha = 0.55f;
                     items.push_back(item);
                 }
@@ -272,6 +273,9 @@ namespace EnemyTargetFrame {
                 return whole >= 60 ? std::to_string(whole / 60) + "m" : std::to_string(whole) + "s";
             }
 
+            constexpr std::uint32_t kHarmTint = 0xFFE86A5C;
+            constexpr std::uint32_t kBuffTint = 0xFF6ADC7E;
+
             std::vector<std::string> s_timers;
 
             std::vector<HudItem::Content> Items(const Context& a_context)
@@ -288,7 +292,8 @@ namespace EnemyTargetFrame {
                     HudItem::Content item;
                     item.icon = reinterpret_cast<ImTextureID>(icon);
                     item.value = s_timers.back().c_str();
-                    if (effect.harmful) item.status = HudItem::Status::Bad;
+                    item.status = effect.harmful ? HudItem::Status::Bad : HudItem::Status::Good;
+                    item.color = effect.harmful ? kHarmTint : kBuffTint;
                     items.push_back(item);
                 }
                 return items;
@@ -310,24 +315,50 @@ namespace EnemyTargetFrame {
             return items;
         }
 
-        void DrawFace(ImDrawList* a_drawList, ImVec2 a_min, float a_size, ImTextureID a_texture, ImU32 a_edge, float a_edgeWidth, float a_scale)
+        enum class Metal { Iron, Lit, Dead, Gold };
+
+        void DrawMetalFrame(ImDrawList* a_drawList, ImVec2 a_min, ImVec2 a_max, Metal a_metal, float a_scale)
         {
-            const float s = a_scale;
-            const ImVec2 max(a_min.x + a_size, a_min.y + a_size);
-            a_drawList->AddRectFilled(ImVec2(a_min.x - 2.0f * s, a_min.y - 2.0f * s), ImVec2(max.x + 2.0f * s, max.y + 2.0f * s), kDark);
-            if (a_texture) a_drawList->AddImage(a_texture, a_min, max);
-            a_drawList->AddRect(a_min, max, a_edge, 0.0f, 0, a_edgeWidth);
-            for (const ImVec2 corner : { a_min, ImVec2(max.x, a_min.y), max, ImVec2(a_min.x, max.y) })
-                FillDiamond(a_drawList, corner, 3.0f * s, kGold);
+            const float band = 2.0f * a_scale;
+            ImU32 top = IM_COL32(92, 89, 85, 255), bottom = IM_COL32(28, 27, 25, 255);
+            if (a_metal == Metal::Lit) { top = IM_COL32(140, 135, 128, 255); bottom = IM_COL32(46, 44, 41, 255); }
+            if (a_metal == Metal::Dead) { top = IM_COL32(74, 72, 70, 255); bottom = IM_COL32(36, 35, 34, 255); }
+            if (a_metal == Metal::Gold) { top = IM_COL32(200, 165, 95, 255); bottom = IM_COL32(80, 58, 28, 255); }
+            a_drawList->AddRectFilled(ImVec2(a_min.x - band - a_scale, a_min.y - band - a_scale), ImVec2(a_max.x + band + a_scale, a_max.y + band + a_scale), IM_COL32(5, 5, 6, 255));
+            a_drawList->AddRectFilledMultiColor(ImVec2(a_min.x - band, a_min.y - band), ImVec2(a_max.x + band, a_max.y + band), top, top, bottom, bottom);
         }
 
-        void DrawSlainCross(ImDrawList* a_drawList, ImVec2 a_faceMin, float a_faceSize, float a_alpha, float a_stamp)
+        void DrawInnerEdge(ImDrawList* a_drawList, ImVec2 a_min, ImVec2 a_max, float a_scale)
+        {
+            a_drawList->AddRectFilledMultiColor(a_min, ImVec2(a_max.x, a_min.y + 8.0f * a_scale), IM_COL32(255, 255, 255, 20), IM_COL32(255, 255, 255, 20),
+                                                IM_COL32(255, 255, 255, 0), IM_COL32(255, 255, 255, 0));
+            a_drawList->AddRect(a_min, a_max, IM_COL32(0, 0, 0, 190), 0.0f, 0, a_scale);
+        }
+
+        void DrawPortrait(ImDrawList* a_drawList, ImVec2 a_min, ImVec2 a_max, ImTextureID a_texture)
+        {
+            a_drawList->AddRectFilled(a_min, a_max, kDark);
+            if (!a_texture) return;
+            const float aspect = (a_max.x - a_min.x) / (std::max)(a_max.y - a_min.y, 1.0f);
+            const float cropU = aspect < 1.0f ? (1.0f - aspect) * 0.5f : 0.0f;
+            a_drawList->AddImage(a_texture, a_min, a_max, ImVec2(cropU, 0.0f), ImVec2(1.0f - cropU, 1.0f));
+        }
+
+        void DrawFace(ImDrawList* a_drawList, ImVec2 a_min, float a_size, ImTextureID a_texture, Metal a_metal, float a_scale)
+        {
+            const ImVec2 max(a_min.x + a_size, a_min.y + a_size);
+            DrawMetalFrame(a_drawList, a_min, max, a_metal, a_scale);
+            DrawPortrait(a_drawList, a_min, max, a_texture);
+            DrawInnerEdge(a_drawList, a_min, max, a_scale);
+        }
+
+        void DrawSlainCross(ImDrawList* a_drawList, ImVec2 a_faceMin, ImVec2 a_faceSize, float a_alpha, float a_stamp)
         {
             if (a_alpha <= 0.0f) return;
             auto* cross = TextureManager::GetPartyIcon("slain_cross");
             if (!cross) return;
-            const float half = a_faceSize * 0.55f * a_stamp;
-            const ImVec2 mid(a_faceMin.x + a_faceSize * 0.5f, a_faceMin.y + a_faceSize * 0.5f);
+            const float half = (std::min)(a_faceSize.x, a_faceSize.y) * 0.55f * a_stamp;
+            const ImVec2 mid(a_faceMin.x + a_faceSize.x * 0.5f, a_faceMin.y + a_faceSize.y * 0.5f);
             a_drawList->AddImage(reinterpret_cast<ImTextureID>(cross), ImVec2(mid.x - half, mid.y - half), ImVec2(mid.x + half, mid.y + half),
                                  ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, static_cast<int>(255.0f * std::clamp(a_alpha, 0.0f, 1.0f))));
         }
@@ -477,7 +508,7 @@ namespace EnemyTargetFrame {
                 const ImVec2 faceMin(cx - face * 0.5f, a_topLeft.y + layout.faceY);
                 if (a_context.boss)
                     HUDDraw::DrawGlowRect(a_drawList, faceMin, ImVec2(faceMin.x + face, faceMin.y + face), WithAlpha(kBossGold, 150), 2.0f * s, 3, 0.0f, false);
-                DrawFace(a_drawList, faceMin, face, texture, a_context.boss ? kBossGold : WithAlpha(kGold, 220), (a_context.boss ? 2.0f : 1.0f) * s, s);
+                DrawFace(a_drawList, faceMin, face, texture, a_context.defeated ? Metal::Dead : (a_context.boss ? Metal::Gold : Metal::Iron), s);
                 if (a_context.boss && !a_context.defeated) DrawCrown(a_drawList, ImVec2(cx, faceMin.y), s);
                 if (texture)
                     DrawLevelDisc(a_drawList, ImVec2(cx, faceMin.y + face), kLevelRadius * s, 10.0f * s, a_context.data.level, a_context.boss ? kBossGold : kGold, s);
@@ -505,14 +536,22 @@ namespace EnemyTargetFrame {
         }
 
         namespace Cell {
-            constexpr float kFace = 58.0f;
-            constexpr float kWidth = kFace;
-            constexpr float kGapX = 12.0f;
-            constexpr float kBarGap = 8.0f;
-            constexpr float kBarHeight = 4.0f;
-            constexpr float kHeight = kFace + kBarGap + kBarHeight;
-            constexpr float kLevelRadius = 8.0f;
-            constexpr float kCountSize = 11.0f;
+            constexpr float kWidth = 60.0f;
+            constexpr float kHeight = 76.0f;
+            constexpr std::uint64_t kTileBarIdBase = 0xE7A2000000000000ull;
+            constexpr float kCountSize = 10.0f;
+            constexpr float kNumberSize = 11.0f;
+            constexpr float kLevelSize = 12.0f;
+            constexpr int kLevelAbove = 5;
+            constexpr int kLevelFarAbove = 10;
+            constexpr std::uint32_t kLevelWeak = 0xF0585652;
+            constexpr std::uint32_t kLevelEven = 0xF07A6A48;
+            constexpr std::uint32_t kLevelHard = 0xF0B86A1C;
+            constexpr std::uint32_t kLevelDeadly = 0xF0A82418;
+            constexpr std::uint32_t kLevelNumber = 0xFFF4ECD8;
+            constexpr bool  kNoDuotone = false;
+            constexpr ImU32 kWash = IM_COL32(125, 18, 13, 150);
+            constexpr ImU32 kWashEdge = IM_COL32(224, 71, 58, 230);
 
             struct Data {
                 RE::ActorHandle handle;
@@ -522,6 +561,8 @@ namespace EnemyTargetFrame {
                 float           health = 0.0f;
                 int             count = 1;
                 bool            aimed = false;
+                float           healthCurrent = 0.0f;
+                float           healthMax = 0.0f;
             };
 
             struct Fx {
@@ -540,7 +581,7 @@ namespace EnemyTargetFrame {
 
             Data DataOf(const EnemyTargetData::Pawn& a_pawn)
             {
-                return { a_pawn.handle, a_pawn.formID, a_pawn.name, a_pawn.level, a_pawn.health, 1, a_pawn.aimed };
+                return { a_pawn.handle, a_pawn.formID, a_pawn.name, a_pawn.level, a_pawn.health, 1, a_pawn.aimed, a_pawn.healthCurrent, a_pawn.healthMax };
             }
 
             std::string SingleKey(RE::FormID a_formID) { return "#" + std::to_string(a_formID); }
@@ -600,56 +641,96 @@ namespace EnemyTargetFrame {
                 badge.padY = 1.5f * a_scale;
                 const ImU32 pop = a_fx.countDir < 0 ? IM_COL32(224, 80, 64, 255) : IM_COL32(255, 241, 200, 255);
                 badge.textColor = ToArgb(a_fx.countPop > 0.0f ? LerpColor(kBossGold, pop, a_fx.countPop) : kBossGold);
-                const ImVec2 size = HUDDraw::MeasureBadge(count.c_str(), badge);
-                HUDDraw::DrawBadge(a_drawList, ImVec2(a_corner.x + size.x * 0.4f, a_corner.y - size.y * 0.4f), 1, count.c_str(), badge);
+                constexpr int kTopRightCorner = 1;
+                HUDDraw::DrawBadge(a_drawList, a_corner, kTopRightCorner, count.c_str(), badge);
+            }
+
+            void DrawWash(ImDrawList* a_drawList, ImVec2 a_min, ImVec2 a_max, const Data& a_data, float a_scale)
+            {
+                const float fraction = std::clamp(HUDDraw::TickBarValue(kTileBarIdBase | a_data.formID, a_data.health), 0.0f, 1.0f);
+                if (fraction >= 1.0f) return;
+                const float edgeY = a_min.y + (a_max.y - a_min.y) * (1.0f - fraction);
+                a_drawList->AddRectFilled(a_min, ImVec2(a_max.x, edgeY), kWash);
+                if (fraction > 0.0f) a_drawList->AddRectFilled(ImVec2(a_min.x, edgeY - a_scale), ImVec2(a_max.x, edgeY + a_scale), kWashEdge);
+            }
+
+            void DrawNumbers(ImDrawList* a_drawList, ImVec2 a_min, ImVec2 a_max, const Data& a_data, float a_scale)
+            {
+                if (a_data.healthMax <= 0.0f) return;
+                const float strip = 20.0f * a_scale;
+                a_drawList->AddRectFilledMultiColor(ImVec2(a_min.x, a_max.y - strip), a_max, IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0),
+                                                    IM_COL32(0, 0, 0, 215), IM_COL32(0, 0, 0, 215));
+                char text[32];
+                std::snprintf(text, sizeof(text), "%.0f / %.0f", std::ceil(a_data.healthCurrent), a_data.healthMax);
+                const float size = kNumberSize * a_scale;
+                const ImVec2 extent = TextSize(size, text);
+                DrawLabel(a_drawList, ImVec2((a_min.x + a_max.x - extent.x) * 0.5f, a_max.y - extent.y - 2.0f * a_scale), kText, size, text, kNoDuotone);
+            }
+
+            std::uint32_t LevelColor(std::uint16_t a_level)
+            {
+                const auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!player) return kLevelEven;
+                const int gap = static_cast<int>(a_level) - static_cast<int>(player->GetLevel());
+                if (gap >= kLevelFarAbove) return kLevelDeadly;
+                if (gap >= kLevelAbove) return kLevelHard;
+                if (gap <= -kLevelAbove) return kLevelWeak;
+                return kLevelEven;
+            }
+
+            void DrawLevelBadge(ImDrawList* a_drawList, ImVec2 a_corner, std::uint16_t a_level, float a_scale)
+            {
+                if (a_level == 0) return;
+                const std::string level = std::to_string(a_level);
+                HUDDraw::BadgeStyle badge = HUDDraw::BadgePresetStyle(HUDDraw::BadgePreset_Classic);
+                badge.font = Font();
+                badge.fontScale = kLevelSize * a_scale / Font()->LegacySize;
+                badge.rounding = 2.0f * a_scale;
+                badge.padX = 4.0f * a_scale;
+                badge.padY = 2.0f * a_scale;
+                badge.shadow = false;
+                HUDDraw::TintBadge(badge, LevelColor(a_level));
+                badge.textColor = kLevelNumber;
+                const ImVec2 size = HUDDraw::MeasureBadge(level.c_str(), badge);
+                if (size.x < size.y) badge.padX += (size.y - size.x) * 0.5f;
+                constexpr int kTopLeftCorner = 0;
+                HUDDraw::DrawBadge(a_drawList, a_corner, kTopLeftCorner, level.c_str(), badge);
             }
 
             void Draw(ImDrawList* a_drawList, ImVec2 a_topLeft, const Data& a_data, ImTextureID a_texture, const Fx& a_fx, const Context& a_context)
             {
                 const float s = a_context.scale;
-                const float face = kFace * s;
-                const ImVec2 faceMin = a_topLeft;
-                const ImVec2 faceMax(faceMin.x + face, faceMin.y + face);
+                const ImVec2 cardMin = a_topLeft;
+                const ImVec2 cardMax(cardMin.x + kWidth * s, cardMin.y + kHeight * s);
                 const ImTextureID texture = a_context.settings.showPortrait ? a_texture : ImTextureID{};
 
                 if (a_fx.joinGlow > 0.0f)
-                    HUDDraw::DrawGlowRect(a_drawList, faceMin, faceMax, WithAlpha(kBossGold, static_cast<int>(a_fx.joinGlow * 220.0f)), 2.0f * s, 3, 0.0f, false);
-                if (a_data.aimed)
-                    a_drawList->AddRect(ImVec2(faceMin.x - 3.0f * s, faceMin.y - 3.0f * s), ImVec2(faceMax.x + 3.0f * s, faceMax.y + 3.0f * s), WithAlpha(kText, 110), 0.0f, 0, 2.0f * s);
-                DrawFace(a_drawList, faceMin, face, texture, a_data.aimed ? kText : WithAlpha(kGold, 200), 1.0f * s, s);
+                    HUDDraw::DrawGlowRect(a_drawList, cardMin, cardMax, WithAlpha(kBossGold, static_cast<int>(a_fx.joinGlow * 220.0f)), 2.0f * s, 3, 0.0f, false);
+                DrawMetalFrame(a_drawList, cardMin, cardMax, a_fx.defeated ? Metal::Dead : (a_data.aimed ? Metal::Lit : Metal::Iron), s);
+                DrawPortrait(a_drawList, cardMin, cardMax, texture);
+                if (!a_fx.defeated) DrawWash(a_drawList, cardMin, cardMax, a_data, s);
+                if (a_fx.hit > 0.0f) a_drawList->AddRectFilled(cardMin, cardMax, IM_COL32(255, 225, 200, static_cast<int>(a_fx.hit * 90.0f)));
+                if (!a_fx.defeated && a_context.settings.showHealthText) DrawNumbers(a_drawList, cardMin, cardMax, a_data, s);
+                DrawInnerEdge(a_drawList, cardMin, cardMax, s);
+
+                const float inset = 3.0f * s;
 
                 if (texture)
-                    DrawLevelDisc(a_drawList, ImVec2(faceMin.x, faceMax.y), kLevelRadius * s, 8.0f * s, a_data.level, kGold, s);
+                    DrawLevelBadge(a_drawList, cardMin, a_data.level, s);
                 else
-                    DrawLevelDisc(a_drawList, ImVec2(faceMin.x + face * 0.5f, faceMin.y + face * 0.5f), 0.0f, 20.0f * s, a_data.level, kGold, s);
+                    DrawLevelDisc(a_drawList, ImVec2((cardMin.x + cardMax.x) * 0.5f, (cardMin.y + cardMax.y) * 0.5f - 6.0f * s), 0.0f, 20.0f * s, a_data.level, kGold, s);
                 if (a_fx.defeated) return;
-                DrawCount(a_drawList, ImVec2(faceMax.x, faceMin.y), a_data, a_fx, s);
-
-                HUDDraw::BarStyle bar;
-                bar.width = face;
-                bar.height = kBarHeight * s;
-                bar.fraction = a_data.health;
-                bar.rounding = 1.0f * s;
-                bar.fillColor = a_context.settings.healthColor;
-                bar.tip = false;
-                bar.edgeLight = false;
-                bar.highlight = false;
-                const ImVec2 barPos(faceMin.x, faceMax.y + kBarGap * s);
-                HUDDraw::DrawBarStyled(a_drawList, barPos, bar);
-                if (a_fx.hit > 0.0f)
-                    a_drawList->AddRectFilled(barPos, ImVec2(barPos.x + bar.width, barPos.y + bar.height), IM_COL32(255, 225, 200, static_cast<int>(a_fx.hit * 170.0f)));
+                DrawCount(a_drawList, ImVec2(cardMax.x - inset, cardMin.y + inset), a_data, a_fx, s);
             }
 
             constexpr float kFocusName = 13.0f;
-            constexpr float kFocusText = 11.0f;
 
             float FocusHeight(const Context& a_focus)
             {
                 const float s = a_focus.scale;
                 float height = 6.0f * s + TextSize(kFocusName * s, "Ag").y;
-                if (a_focus.settings.showHealthText) height += TextSize(kFocusText * s, "0").y;
                 const auto discs = DiscItems(a_focus);
-                if (!discs.empty()) height += 4.0f * s + IconRow::Measure(discs, a_focus).y;
+                if (!discs.empty()) height += 5.0f * s + IconRow::Measure(discs, a_focus).y;
                 return height;
             }
 
@@ -669,49 +750,42 @@ namespace EnemyTargetFrame {
                 HUDDraw::DrawFadeBg(a_drawList, ImVec2(a_centerX - halfW, a_top), ImVec2(a_centerX + halfW, a_top + FocusHeight(a_focus)), shade);
 
                 float y = a_top + 4.0f * s;
-                DrawLabel(a_drawList, ImVec2(a_centerX - nameW * 0.5f, y), kText, kFocusName * s, data.name.c_str());
+                DrawLabel(a_drawList, ImVec2(a_centerX - nameW * 0.5f, y), kText, kFocusName * s, data.name.c_str(), kNoDuotone);
                 y += TextSize(kFocusName * s, "Ag").y;
-                if (a_focus.settings.showHealthText) {
-                    char text[32] = {};
-                    std::snprintf(text, sizeof(text), "%.0f / %.0f", std::ceil(data.health.current), data.health.max);
-                    const ImVec2 size = TextSize(kFocusText * s, text);
-                    DrawLabel(a_drawList, ImVec2(a_centerX - size.x * 0.5f, y), kTypeGrey, kFocusText * s, text, false);
-                    y += size.y;
-                }
-                if (!discs.empty()) IconRow::Draw(a_drawList, ImVec2(a_centerX - discsSize.x * 0.5f, y + 4.0f * s), discs, a_focus);
+                if (!discs.empty()) IconRow::Draw(a_drawList, ImVec2(a_centerX - discsSize.x * 0.5f, y + 5.0f * s), discs, a_focus);
             }
 
             void DrawMore(ImDrawList* a_drawList, ImVec2 a_topLeft, int a_more, float a_scale)
             {
                 const float s = a_scale;
-                const float face = kFace * s;
-                const ImVec2 max(a_topLeft.x + face, a_topLeft.y + face);
-                a_drawList->AddRectFilled(a_topLeft, max, IM_COL32(8, 9, 12, 215));
-                a_drawList->AddRect(a_topLeft, max, WithAlpha(kGold, 120), 0.0f, 0, 1.0f * s);
+                const ImVec2 max(a_topLeft.x + kWidth * s, a_topLeft.y + kHeight * s);
+                DrawMetalFrame(a_drawList, a_topLeft, max, Metal::Iron, s);
+                a_drawList->AddRectFilled(a_topLeft, max, IM_COL32(8, 9, 12, 235));
+                DrawInnerEdge(a_drawList, a_topLeft, max, s);
                 const std::string more = "+" + std::to_string(a_more);
                 const ImVec2 size = TextSize(20.0f * s, more.c_str());
-                DrawLabel(a_drawList, ImVec2(a_topLeft.x + (face - size.x) * 0.5f, a_topLeft.y + (face - size.y) * 0.5f), kText, 20.0f * s, more.c_str());
+                DrawLabel(a_drawList, ImVec2(a_topLeft.x + (kWidth * s - size.x) * 0.5f, a_topLeft.y + (kHeight * s - size.y) * 0.5f), kText, 20.0f * s, more.c_str());
             }
         }
 
         namespace Wings {
-            constexpr int   kPerSide = 3;
-            constexpr int   kSlots = kPerSide * 2;
-            constexpr float kGapToCenter = 16.0f;
+            int PerSide() { return std::clamp(EnemyTargetSettings::Get().tilesPerSide, 1, 12); }
+            int Slots() { return PerSide() * 2; }
+            float Gap() { return static_cast<float>(std::clamp(EnemyTargetSettings::Get().tileGap, 0, 40)); }
 
             ImVec2 SlotPos(bool a_left, int a_column, float a_halfCenter, float a_top, float a_scale)
             {
                 const float s = a_scale;
-                const float step = static_cast<float>(a_column) * (Cell::kWidth + Cell::kGapX) * s;
-                if (a_left) return { -a_halfCenter - (kGapToCenter + Cell::kWidth) * s - step, a_top };
-                return { a_halfCenter + kGapToCenter * s + step, a_top };
+                const float step = static_cast<float>(a_column) * (Cell::kWidth + Gap()) * s;
+                if (a_left) return { -a_halfCenter - (Gap() + Cell::kWidth) * s - step, a_top };
+                return { a_halfCenter + Gap() * s + step, a_top };
             }
 
             float SideWidth(int a_columns, float a_scale)
             {
                 if (a_columns == 0) return 0.0f;
                 const float cols = static_cast<float>(a_columns);
-                return (kGapToCenter + cols * Cell::kWidth + (cols - 1.0f) * Cell::kGapX + 10.0f) * a_scale;
+                return (Gap() + cols * Cell::kWidth + (cols - 1.0f) * Gap() + 10.0f) * a_scale;
             }
 
             float Height(int a_columns, float a_scale)
@@ -739,6 +813,7 @@ namespace EnemyTargetFrame {
 
         struct Shown {
             EnemyTargetData::Snapshot          main;
+            EnemyTargetData::Snapshot          focus;
             bool                               boss = false;
             std::vector<EnemyTargetData::Pawn> pawns;
             std::vector<RE::FormID>            fallen;
@@ -751,7 +826,10 @@ namespace EnemyTargetFrame {
             if (!settings.enabled) return shown;
             shown.main = EnemyTargetData::GetLead();
             shown.boss = shown.main.valid && shown.main.boss;
-            if (shown.main.valid && settings.showOthers) shown.pawns = EnemyTargetData::GetPawns();
+            if (shown.main.valid && settings.showOthers) {
+                shown.pawns = EnemyTargetData::GetPawns();
+                shown.focus = EnemyTargetData::GetTarget();
+            }
             shown.fallen = EnemyTargetData::GetFallen();
             return shown;
         }
@@ -774,6 +852,10 @@ namespace EnemyTargetFrame {
                 constexpr float kSlideRate = 12.0f;
                 constexpr float kDeadDim = 0.8f;
                 constexpr float kHitThreshold = 0.004f;
+                constexpr float kFallenHold = 5.0f;
+                constexpr float kFocusRate = 10.0f;
+                constexpr float kFocusGrow = 0.2f;
+                constexpr float kLeadDim = 0.4f;
             }
 
             constexpr float kNever = -1000.0f;
@@ -794,6 +876,8 @@ namespace EnemyTargetFrame {
                 float                   fade = Timing::kLeave;
                 int                     column = -1;
                 ImVec2                  pos{};
+                float                   focus = 0.0f;
+                bool                    swapped = false;
             };
 
             struct CenterTrack {
@@ -816,6 +900,15 @@ namespace EnemyTargetFrame {
             float                    s_quietSince = kNever;
             int                      s_moreLeft = 0;
             int                      s_moreRight = 0;
+            float                    s_leadDim = 0.0f;
+            float                    s_centerFocus = 0.0f;
+
+            struct SwapSpot {
+                RE::FormID formID = 0;
+                bool       left = false;
+                int        order = 0;
+            };
+            SwapSpot s_swap;
 
             bool Started(float a_at) { return a_at > kNever; }
             float Age(float a_at) { return s_now - a_at; }
@@ -842,7 +935,7 @@ namespace EnemyTargetFrame {
                     ++taken;
                     if (Fallen(track) && (!oldest || track.order < oldest->order)) oldest = &track;
                 }
-                if (taken < Wings::kPerSide || !oldest) return;
+                if (taken < Wings::PerSide() || !oldest) return;
                 oldest->leftAt = s_now;
             }
 
@@ -879,6 +972,21 @@ namespace EnemyTargetFrame {
                 s_center.reset();
             }
 
+            Track* FindLive(const std::string& a_key)
+            {
+                for (auto& track : s_tracks)
+                    if (track.key == a_key && OnRow(track) && !Fallen(track)) return &track;
+                return nullptr;
+            }
+
+            void NoteSwap(const EnemyTargetData::Snapshot& a_main)
+            {
+                s_swap = {};
+                if (!a_main.valid || !s_center) return;
+                if (const Track* incoming = FindLive(Cell::SingleKey(a_main.formID)))
+                    s_swap = { s_center->data.formID, incoming->left, incoming->order };
+            }
+
             void UpdateCenter(const Shown& a_shown)
             {
                 const auto& main = a_shown.main;
@@ -903,17 +1011,11 @@ namespace EnemyTargetFrame {
                             RetireCenter();
                         }
                     } else if (!Lingering()) {
+                        NoteSwap(main);
                         RetireCenter();
                     }
                 }
                 if (!s_center && main.valid) s_center = CenterTrack{ main, a_shown.boss, s_now };
-            }
-
-            Track* FindLive(const std::string& a_key)
-            {
-                for (auto& track : s_tracks)
-                    if (track.key == a_key && OnRow(track) && !Fallen(track)) return &track;
-                return nullptr;
             }
 
             void UpdateCells(const Shown& a_shown)
@@ -921,7 +1023,7 @@ namespace EnemyTargetFrame {
                 for (auto& track : s_tracks) track.present = false;
                 const RE::FormID centerID = s_center ? s_center->data.formID : 0;
                 std::vector<Cell::Group> arrivals;
-                for (auto& group : Cell::TilesOf(a_shown.pawns, centerID, Wings::kSlots)) {
+                for (auto& group : Cell::TilesOf(a_shown.pawns, centerID, Wings::Slots())) {
                     Track* track = FindLive(group.key);
                     if (!track) {
                         arrivals.push_back(std::move(group));
@@ -942,7 +1044,8 @@ namespace EnemyTargetFrame {
                 for (auto& track : s_tracks) {
                     if (!OnRow(track) || track.present) continue;
                     if (Fallen(track)) {
-                        if (fightOver) {
+                        const bool heldEnough = !Quiet() && Age(track.diedAt) >= Timing::kFallenHold;
+                        if (fightOver || heldEnough) {
                             track.leftAt = s_now;
                             track.fade = LeaveFade();
                         }
@@ -966,8 +1069,33 @@ namespace EnemyTargetFrame {
                     added.data = group.data;
                     added.members = std::move(group.members);
                     added.present = true;
+                    if (s_swap.formID != 0 && added.key == Cell::SingleKey(s_swap.formID)) {
+                        added.left = s_swap.left;
+                        added.order = s_swap.order;
+                        added.swapped = true;
+                        s_tracks.push_back(std::move(added));
+                        continue;
+                    }
                     Join(std::move(added));
                 }
+                s_swap = {};
+            }
+
+            void UpdateFocus(const Shown& a_shown)
+            {
+                const RE::FormID focusID = a_shown.focus.valid ? a_shown.focus.formID : 0;
+                const float ease = 1.0f - std::exp(-Timing::kFocusRate * s_step);
+                bool onSide = false;
+                for (auto& track : s_tracks) {
+                    const bool focused = focusID != 0 && OnRow(track) && !Fallen(track) && track.data.formID == focusID;
+                    onSide = onSide || focused;
+                    track.focus += ((focused ? 1.0f : 0.0f) - track.focus) * ease;
+                }
+                const bool bossMiddle = s_center && s_center->boss;
+                const bool onCenter = focusID != 0 && s_center && !s_center->boss && !Started(s_center->diedAt) &&
+                                      s_center->data.formID == focusID;
+                s_leadDim += ((onSide && bossMiddle ? 1.0f : 0.0f) - s_leadDim) * ease;
+                s_centerFocus += ((onCenter ? 1.0f : 0.0f) - s_centerFocus) * ease;
             }
 
             int AssignSide(bool a_left, float a_halfCenter, float a_wingTop, float a_scale)
@@ -979,8 +1107,8 @@ namespace EnemyTargetFrame {
 
                 std::size_t shown = live.size();
                 int more = 0;
-                if (shown > Wings::kPerSide) {
-                    shown = Wings::kPerSide - 1;
+                if (shown > Wings::PerSide()) {
+                    shown = Wings::PerSide() - 1;
                     more = static_cast<int>(live.size() - shown);
                 }
                 const float ease = 1.0f - std::exp(-Timing::kSlideRate * s_step);
@@ -1037,6 +1165,7 @@ namespace EnemyTargetFrame {
                 UpdateQuiet(a_shown);
                 UpdateCenter(a_shown);
                 UpdateCells(a_shown);
+                UpdateFocus(a_shown);
                 DropFinished();
                 ResetWhenEmpty();
             }
@@ -1072,7 +1201,7 @@ namespace EnemyTargetFrame {
                 const float hit = Fresh(a_track.hitAt, Timing::kHit);
                 look.offset.x += std::sin(Age(a_track.hitAt) * 60.0f) * Timing::kShake * hit * a_scale;
                 look.cell.hit = hit;
-                look.cell.joinGlow = Fallen(a_track) ? 0.0f : Fresh(a_track.shownAt, Timing::kJoinGlow);
+                look.cell.joinGlow = Fallen(a_track) || a_track.swapped ? 0.0f : Fresh(a_track.shownAt, Timing::kJoinGlow);
                 look.cell.countPop = Fresh(a_track.countAt, Timing::kCount);
                 look.cell.countDir = a_track.countDir;
                 return look;
@@ -1118,10 +1247,43 @@ namespace EnemyTargetFrame {
             };
         }
 
-        void DrawCenter(ImDrawList* a_drawList, float a_middle, float a_top, const Motion::CenterTrack& a_center, bool a_still, float a_scale)
+        ImVec2 PlainCenterSize(float a_scale, bool a_focused, const Context& a_popup)
+        {
+            const float grown = a_scale * (1.0f + Motion::Timing::kFocusGrow * Motion::s_centerFocus);
+            float height = Centerpiece::kTop * a_scale + Cell::kHeight * grown;
+            if (a_focused) height += Cell::FocusHeight(a_popup);
+            return { Cell::kWidth * a_scale, height };
+        }
+
+        void DrawPlainCenter(ImDrawList* a_drawList, float a_middle, float a_top, const Motion::CenterTrack& a_center, bool a_still,
+                             float a_scale, float a_focus, const Context* a_popup)
+        {
+            const Motion::CenterLook look = Motion::LookOf(a_center, a_still, a_scale);
+            const float grown = a_scale * (1.0f + Motion::Timing::kFocusGrow * a_focus);
+            const ImVec2 at(a_middle - Cell::kWidth * grown * 0.5f + look.offset.x, a_top + Centerpiece::kTop * a_scale + look.offset.y);
+
+            const auto& data = a_center.data;
+            const bool dead = Motion::Started(a_center.diedAt);
+            const Cell::Data tile{ data.handle, data.formID, data.name, data.level, dead ? 0.0f : data.health.Fraction(), 1, a_popup != nullptr,
+                                   dead ? 0.0f : data.health.current, data.health.max };
+            Cell::Fx fx;
+            fx.hit = a_still ? 0.0f : Motion::Fresh(a_center.hitAt, Motion::Timing::kHit);
+            fx.defeated = dead;
+
+            const Context tileContext{ kNoData, EnemyTargetSettings::Get(), grown };
+            const int layer = HUDDraw::LayerBegin(a_drawList);
+            Cell::Draw(a_drawList, at, tile, PortraitOf(data.formID, data.handle), fx, tileContext);
+            if (a_popup) Cell::DrawFocus(a_drawList, at.x + Cell::kWidth * grown * 0.5f, at.y + Cell::kHeight * grown, *a_popup);
+            HUDDraw::LayerEnd(a_drawList, layer, look.layer);
+            DrawSlainCross(a_drawList, at, ImVec2(Cell::kWidth * grown, Cell::kHeight * grown), look.cross * look.layer.alpha, look.stamp);
+        }
+
+        void DrawCenter(ImDrawList* a_drawList, float a_middle, float a_top, const Motion::CenterTrack& a_center, bool a_still, float a_scale, float a_dim = 0.0f)
         {
             const Context context = ContextOf(a_center, a_scale);
-            const Motion::CenterLook look = Motion::LookOf(a_center, a_still, a_scale);
+            Motion::CenterLook look = Motion::LookOf(a_center, a_still, a_scale);
+            look.layer.alpha *= 1.0f - Motion::Timing::kLeadDim * a_dim;
+            look.defeated *= 1.0f - Motion::Timing::kLeadDim * a_dim;
             const ImVec2 size = Centerpiece::Measure(context);
             const ImVec2 topLeft(a_middle - size.x * 0.5f + look.offset.x, a_top + look.offset.y);
 
@@ -1131,7 +1293,7 @@ namespace EnemyTargetFrame {
 
             const float face = Centerpiece::kFace * a_scale;
             const ImVec2 faceMin(topLeft.x + (size.x - face) * 0.5f, topLeft.y + Centerpiece::kTop * a_scale);
-            DrawSlainCross(a_drawList, faceMin, face, look.cross * look.layer.alpha, look.stamp);
+            DrawSlainCross(a_drawList, faceMin, ImVec2(face, face), look.cross * look.layer.alpha, look.stamp);
             if (context.defeated && context.boss) {
                 const int crown = HUDDraw::LayerBegin(a_drawList);
                 Centerpiece::DrawCrown(a_drawList, ImVec2(faceMin.x + face * 0.5f, faceMin.y), a_scale);
@@ -1147,40 +1309,49 @@ namespace EnemyTargetFrame {
             }
         }
 
-        void DrawBand(bool a_allowDrag)
+        void DrawBand(bool a_allowDrag, const Shown& a_shown)
         {
             auto& settings = EnemyTargetSettings::Get();
             const float s = std::clamp(static_cast<float>(settings.scale) / 100.0f, 0.5f, 2.0f);
 
-            ImVec2 center{};
-            auto measure = [&](const Motion::CenterTrack& a_track) {
-                const ImVec2 size = Centerpiece::Measure(ContextOf(a_track, s));
-                center.x = (std::max)(center.x, size.x);
-                center.y = (std::max)(center.y, size.y);
-            };
-            for (const auto& old : Motion::s_outgoing) measure(old);
-            if (Motion::s_center) measure(*Motion::s_center);
-            if (center.x == 0.0f) center.x = Centerpiece::kMinWidth * s;
-            const float tileTop = Centerpiece::kTop * s;
-            Motion::AssignSlots(center.x * 0.5f, tileTop, s);
-
-            const EnemyTargetData::Snapshot target = EnemyTargetData::GetTarget();
-            const Context focus{ target, settings, s };
+            const EnemyTargetData::Snapshot& target = a_shown.focus;
+            const Context focus{ target, settings, s, 0 };
             auto focused = [&](const Motion::Track& a_track) {
                 return target.valid && !Motion::Fallen(a_track) && a_track.data.formID == target.formID;
             };
+            auto centerFocused = [&](const Motion::CenterTrack& a_center) {
+                return target.valid && !a_center.boss && !Motion::Started(a_center.diedAt) && a_center.data.formID == target.formID;
+            };
+            auto grownBy = [&](const Motion::Track& a_track) { return 1.0f + Motion::Timing::kFocusGrow * a_track.focus; };
+
+            ImVec2 center{};
+            float faceHalf = 0.0f;
+            auto measure = [&](const Motion::CenterTrack& a_track) {
+                const ImVec2 size = a_track.boss ? Centerpiece::Measure(ContextOf(a_track, s)) : PlainCenterSize(s, centerFocused(a_track), focus);
+                center.x = (std::max)(center.x, size.x);
+                center.y = (std::max)(center.y, size.y);
+                const float half = a_track.boss ? (Centerpiece::kFace * 0.5f + 3.0f) * s : size.x * 0.5f;
+                faceHalf = (std::max)(faceHalf, half);
+            };
+            for (const auto& old : Motion::s_outgoing) measure(old);
+            if (Motion::s_center) measure(*Motion::s_center);
+            if (center.x == 0.0f) center.x = Cell::kWidth * s;
+            if (faceHalf == 0.0f) faceHalf = center.x * 0.5f;
+            const float tileTop = Centerpiece::kTop * s;
+            Motion::AssignSlots(faceHalf, tileTop, s);
 
             int columns = 0;
             float tilesHeight = 0.0f;
             for (const auto& track : Motion::s_tracks) {
                 if (track.column < 0) continue;
                 columns = (std::max)(columns, track.column + 1);
-                if (focused(track)) tilesHeight = Cell::FocusHeight(focus);
+                if (focused(track)) tilesHeight = Cell::FocusHeight(focus) + Cell::kHeight * s * Motion::Timing::kFocusGrow;
             }
-            if (Motion::s_moreLeft > 0 || Motion::s_moreRight > 0) columns = Wings::kPerSide;
+            if (Motion::s_moreLeft > 0 || Motion::s_moreRight > 0) columns = Wings::PerSide();
             tilesHeight += Wings::Height(columns, s);
-            const float side = Wings::SideWidth(columns, s);
-            const ImVec2 total(center.x + side * 2.0f, (std::max)(center.y, tileTop + tilesHeight));
+            const float side = Wings::SideWidth(columns, s) + (columns > 0 ? Cell::kWidth * s * Motion::Timing::kFocusGrow : 0.0f);
+            const ImVec2 total((std::max)(center.x, faceHalf * 2.0f + side * 2.0f), (std::max)(center.y, tileTop + tilesHeight));
+            s_bandHeight = total.y;
 
             const HudPanel::Placement placement{
                 &settings.position.posX, &settings.position.posY,
@@ -1192,27 +1363,42 @@ namespace EnemyTargetFrame {
             const float middle = panel.topLeft.x + total.x * 0.5f;
             const float top = panel.topLeft.y;
 
-            const Context tileContext{ kNoData, settings, s };
+            auto pushFor = [&](bool a_left, int a_column) {
+                float push = Motion::s_center && !Motion::s_center->boss ? Cell::kWidth * s * Motion::Timing::kFocusGrow * Motion::s_centerFocus * 0.5f : 0.0f;
+                for (const auto& other : Motion::s_tracks)
+                    if (other.column >= 0 && other.column < a_column && other.left == a_left) push += Cell::kWidth * s * (grownBy(other) - 1.0f);
+                return a_left ? -push : push;
+            };
             for (const auto& track : Motion::s_tracks) {
                 if (track.column < 0) continue;
                 const Motion::Look look = Motion::LookOf(track, a_allowDrag, s);
-                const ImVec2 at(middle + track.pos.x + look.offset.x, top + track.pos.y + look.offset.y);
+                const float grown = s * grownBy(track);
+                const float growX = track.left ? Cell::kWidth * (grown - s) : 0.0f;
+                const ImVec2 at(middle + track.pos.x + pushFor(track.left, track.column) + look.offset.x - growX, top + track.pos.y + look.offset.y);
+                const Context tileContext{ kNoData, settings, grown };
                 const int layer = HUDDraw::LayerBegin(panel.drawList);
                 Cell::Draw(panel.drawList, at, track.data, PortraitOf(track.data.formID, track.data.handle), look.cell, tileContext);
-                if (focused(track)) Cell::DrawFocus(panel.drawList, at.x + Cell::kFace * s * 0.5f, at.y + Cell::kHeight * s, focus);
+                if (focused(track)) Cell::DrawFocus(panel.drawList, at.x + Cell::kWidth * grown * 0.5f, at.y + Cell::kHeight * grown, focus);
                 HUDDraw::LayerEnd(panel.drawList, layer, look.layer);
-                DrawSlainCross(panel.drawList, at, Cell::kFace * s, look.cross * look.layer.alpha, look.stamp);
+                DrawSlainCross(panel.drawList, at, ImVec2(Cell::kWidth * grown, Cell::kHeight * grown), look.cross * look.layer.alpha, look.stamp);
             }
             auto drawMore = [&](bool a_left, int a_more) {
                 if (a_more <= 0) return;
-                const ImVec2 slot = Wings::SlotPos(a_left, Wings::kPerSide - 1, center.x * 0.5f, tileTop, s);
-                Cell::DrawMore(panel.drawList, ImVec2(middle + slot.x, top + slot.y), a_more, s);
+                const ImVec2 slot = Wings::SlotPos(a_left, Wings::PerSide() - 1, faceHalf, tileTop, s);
+                Cell::DrawMore(panel.drawList, ImVec2(middle + slot.x + pushFor(a_left, Wings::PerSide() - 1), top + slot.y), a_more, s);
             };
             drawMore(true, Motion::s_moreLeft);
             drawMore(false, Motion::s_moreRight);
 
-            for (const auto& old : Motion::s_outgoing) DrawCenter(panel.drawList, middle, top, old, a_allowDrag, s);
-            if (Motion::s_center) DrawCenter(panel.drawList, middle, top, *Motion::s_center, a_allowDrag, s);
+            for (const auto& old : Motion::s_outgoing) {
+                if (old.boss) DrawCenter(panel.drawList, middle, top, old, a_allowDrag, s);
+                else DrawPlainCenter(panel.drawList, middle, top, old, a_allowDrag, s, 0.0f, nullptr);
+            }
+            if (Motion::s_center) {
+                const auto& current = *Motion::s_center;
+                if (current.boss) DrawCenter(panel.drawList, middle, top, current, a_allowDrag, s, Motion::s_leadDim);
+                else DrawPlainCenter(panel.drawList, middle, top, current, a_allowDrag, s, Motion::s_centerFocus, centerFocused(current) ? &focus : nullptr);
+            }
             HudPanel::End();
         }
     }
@@ -1228,7 +1414,7 @@ namespace EnemyTargetFrame {
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
-        DrawBand(false);
+        DrawBand(false, shown);
         ImGui::EndFrame();
         ImGui::Render();
         ImGuiRenderer::RenderToBoundTarget(ImGui::GetDrawData());
@@ -1236,7 +1422,15 @@ namespace EnemyTargetFrame {
 
     void RenderPreview()
     {
-        Motion::Update(ReadShown());
-        if (Motion::Visible()) DrawBand(true);
+        const Shown shown = ReadShown();
+        Motion::Update(shown);
+        if (Motion::Visible()) DrawBand(true, shown);
+    }
+
+    void KeepPlaceOnAnchorChange()
+    {
+        auto& position = EnemyTargetSettings::Get().position;
+        const auto height = static_cast<std::int32_t>(std::lround(s_bandHeight));
+        position.posY += position.growUp ? height : -height;
     }
 }

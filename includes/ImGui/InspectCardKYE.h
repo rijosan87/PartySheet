@@ -37,6 +37,7 @@ namespace InspectCardKYE {
     struct ResistEntry {
         std::string label;
         ResistTier  tier;
+        float       damageTaken = -1.0f;
     };
 
     std::vector<ResistEntry> GetResists(RE::Actor* actor);

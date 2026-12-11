@@ -500,6 +500,8 @@ void Settings::Load() {
     peBadgeBgColor   = GetPrivateProfileHex(L"PlayerEquipWidget",  L"BadgeBgColor",   peBadgeBgColor, presetPath);
     peBadgeOffsetX   = GetPrivateProfileIntW(L"PlayerEquipWidget", L"BadgeOffsetX",   peBadgeOffsetX, presetPath);
     peBadgeOffsetY   = GetPrivateProfileIntW(L"PlayerEquipWidget", L"BadgeOffsetY",   peBadgeOffsetY, presetPath);
+    peReadoutOffsetX = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ReadoutOffsetX", peBadgeOffsetX, presetPath);
+    peReadoutOffsetY = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ReadoutOffsetY", peBadgeOffsetY, presetPath);
     peChargeStyle    = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ChargeStyle",    peChargeStyle,  presetPath);
     peChargeBarWidth = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ChargeBarWidth", peChargeBarWidth, presetPath);
     peChargeBarHeight = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ChargeBarHeight", (int)(peChargeBarHeight * 100), presetPath) / 100.0f;
@@ -586,6 +588,8 @@ void Settings::Load() {
     prStripColor = GetPrivateProfileHex(L"PlayerResistWidget", L"StripColor", prStripColor, presetPath);
     prDiscBorderColor = GetPrivateProfileHex(L"PlayerResistWidget", L"DiscBorderColor", prDiscBorderColor, presetPath);
     prShowValue      = GetPrivateProfileIntW(L"PlayerResistWidget", L"ShowValue", prShowValue ? 1 : 0, presetPath) != 0;
+    prValueOffsetX   = GetPrivateProfileIntW(L"PlayerResistWidget", L"ValueOffsetX", prValueOffsetX, presetPath);
+    prValueOffsetY   = GetPrivateProfileIntW(L"PlayerResistWidget", L"ValueOffsetY", prValueOffsetY, presetPath);
     prIconFill       = GetPrivateProfileIntW(L"PlayerResistWidget", L"IconFill", prIconFill ? 1 : 0, presetPath) != 0;
     prRadialRadius     = GetPrivateProfileIntW(L"PlayerResistWidget", L"RadialRadius",     prRadialRadius,     presetPath);
     prRadialStartAngle = GetPrivateProfileIntW(L"PlayerResistWidget", L"RadialStartAngle", prRadialStartAngle, presetPath);
@@ -675,6 +679,7 @@ void Settings::Load() {
     hvTriggerCollectibles    = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerCollectibles",    hvTriggerCollectibles    ? 1 : 0, presetPath) != 0;
     hvTriggerPinnedItems     = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerPinnedItems",     hvTriggerPinnedItems     ? 1 : 0, presetPath) != 0;
     hvTriggerStableMount     = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerStableMount",     hvTriggerStableMount     ? 1 : 0, presetPath) != 0;
+    hvTriggerPlayerSupplies  = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerPlayerSupplies",  hvTriggerPlayerSupplies  ? 1 : 0, presetPath) != 0;
 
     psUseFullscreenMode = GetPrivateProfileIntW(L"PartySheet", L"UseFullscreenMode", psUseFullscreenMode, presetPath) != 0;
     psV2LiveCharacter = GetPrivateProfileIntW(L"PartySheet", L"V2LiveCharacter", psV2LiveCharacter ? 1 : 0, presetPath) != 0;
@@ -802,6 +807,7 @@ void Settings::Load() {
     inspectCardPosY      = GetPrivateProfileIntW(L"InspectCard", L"PosY",              inspectCardPosY,      presetPath);
     inspectCardBgColor   = GetPrivateProfileHex(L"InspectCard", L"BgColor",            inspectCardBgColor,   presetPath);
     inspectCardBgOpacity = GetPrivateProfileFloat100(L"InspectCard", L"BgOpacity",      inspectCardBgOpacity, presetPath);
+    icBgRounding         = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"BgRounding", icBgRounding, presetPath)), 0, 20);
     icUseCustomBackground= GetPrivateProfileIntW(L"InspectCard", L"UseCustomBackground",icUseCustomBackground,presetPath) != 0;
     icBackgroundIndex    = GetPrivateProfileIntW(L"InspectCard", L"BackgroundIndex",    icBackgroundIndex,    presetPath);
     if (icBackgroundIndex < 0) icBackgroundIndex = 0;
@@ -819,6 +825,15 @@ void Settings::Load() {
     inspectCardStaminaColor = GetPrivateProfileHex(L"InspectCard", L"StaminaColor",     inspectCardStaminaColor, presetPath);
     icShowCreatureTypeBadges= GetPrivateProfileIntW(L"InspectCard", L"ShowCreatureTypeBadges", icShowCreatureTypeBadges ? 1 : 0, presetPath) != 0;
     icShowKYEResists        = GetPrivateProfileIntW(L"InspectCard", L"ShowKYEResists",   icShowKYEResists ? 1 : 0, presetPath) != 0;
+    icCardLayout            = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"CardLayout", icCardLayout, presetPath)), 0, 1);
+    icShowGold              = GetPrivateProfileIntW(L"InspectCard", L"ShowGold", icShowGold ? 1 : 0, presetPath) != 0;
+    icLookAtRange           = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"LookAtRange", icLookAtRange, presetPath)), 2000, 10000);
+    icPlacement             = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"Placement", icPlacement, presetPath)), 0, 1);
+    icFollowGap             = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"FollowGap", icFollowGap, presetPath)), 0, 200);
+    icShowInspectHint       = GetPrivateProfileIntW(L"InspectCard", L"ShowInspectHint", icShowInspectHint ? 1 : 0, presetPath) != 0;
+    icHintNonHostile        = GetPrivateProfileIntW(L"InspectCard", L"HintNonHostile", icHintNonHostile ? 1 : 0, presetPath) != 0;
+    icHintInCombat          = GetPrivateProfileIntW(L"InspectCard", L"HintInCombat", icHintInCombat ? 1 : 0, presetPath) != 0;
+    icShowInspectingMarker  = GetPrivateProfileIntW(L"InspectCard", L"ShowInspectingMarker", icShowInspectingMarker ? 1 : 0, presetPath) != 0;
     inspectCardFontScale    = GetPrivateProfileFloat100(L"InspectCard", L"FontScale",   inspectCardFontScale,    presetPath);
     if (inspectCardFontScale < 0.5f) inspectCardFontScale = 0.5f;
     if (inspectCardFontScale > 2.0f) inspectCardFontScale = 2.0f;
@@ -1371,6 +1386,9 @@ void Settings::Load() {
     phSuppliesBorderColor  = GetPrivateProfileHex(L"PlayerSuppliesWidget", L"BorderColor", phSuppliesBorderColor, presetPath);
     phSuppliesBorderWidth  = std::clamp((int)GetPrivateProfileIntW(L"PlayerSuppliesWidget", L"BorderWidth", phSuppliesBorderWidth, presetPath), 0, 6);
     phSuppliesCornerRadius = std::clamp((int)GetPrivateProfileIntW(L"PlayerSuppliesWidget", L"CornerRadius", phSuppliesCornerRadius, presetPath), 0, 50);
+    phSuppliesSpacing      = std::clamp((int)GetPrivateProfileIntW(L"PlayerSuppliesWidget", L"Spacing", phSurvivalCardSpacing, presetPath), 0, 60);
+    phSuppliesNameScale    = std::clamp((int)GetPrivateProfileIntW(L"PlayerSuppliesWidget", L"NameScale",
+                                        static_cast<int>(std::lround(phSurvivalLabelScale * 100.0f)), presetPath), 40, 200);
     phSuppliesFoodColor       = GetPrivateProfileHex(L"PlayerSuppliesWidget", L"FoodColor",       phSuppliesFoodColor,       presetPath);
     phSuppliesDrinksColor     = GetPrivateProfileHex(L"PlayerSuppliesWidget", L"DrinksColor",     phSuppliesDrinksColor,     presetPath);
     phSuppliesDirtyWaterColor = GetPrivateProfileHex(L"PlayerSuppliesWidget", L"DirtyWaterColor", phSuppliesDirtyWaterColor, presetPath);
@@ -1446,6 +1464,8 @@ void Settings::Load() {
     peBadgeBgColor   = GetPrivateProfileHex(L"PlayerEquipWidget",  L"BadgeBgColor",  peBadgeBgColor, presetPath);
     peBadgeOffsetX   = GetPrivateProfileIntW(L"PlayerEquipWidget", L"BadgeOffsetX",  peBadgeOffsetX, presetPath);
     peBadgeOffsetY   = GetPrivateProfileIntW(L"PlayerEquipWidget", L"BadgeOffsetY",  peBadgeOffsetY, presetPath);
+    peReadoutOffsetX = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ReadoutOffsetX", peBadgeOffsetX, presetPath);
+    peReadoutOffsetY = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ReadoutOffsetY", peBadgeOffsetY, presetPath);
     peChargeStyle    = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ChargeStyle",   peChargeStyle,  presetPath);
     peChargeBarWidth = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ChargeBarWidth", peChargeBarWidth, presetPath);
     peChargeBarHeight = GetPrivateProfileIntW(L"PlayerEquipWidget", L"ChargeBarHeight", (int)(peChargeBarHeight * 100), presetPath) / 100.0f;
@@ -1538,6 +1558,8 @@ void Settings::Load() {
     prSpeedColor    = GetPrivateProfileHex(L"PlayerResistWidget", L"SpeedColor",     prSpeedColor,     presetPath);
     prLayout        = GetPrivateProfileIntW(L"PlayerResistWidget", L"Layout",  prLayout,  presetPath);
     prShowValue     = GetPrivateProfileIntW(L"PlayerResistWidget", L"ShowValue", prShowValue ? 1 : 0, presetPath) != 0;
+    prValueOffsetX   = GetPrivateProfileIntW(L"PlayerResistWidget", L"ValueOffsetX", prValueOffsetX, presetPath);
+    prValueOffsetY   = GetPrivateProfileIntW(L"PlayerResistWidget", L"ValueOffsetY", prValueOffsetY, presetPath);
     prIconFill      = GetPrivateProfileIntW(L"PlayerResistWidget", L"IconFill", prIconFill ? 1 : 0, presetPath) != 0;
     prRadialRadius     = GetPrivateProfileIntW(L"PlayerResistWidget", L"RadialRadius",     prRadialRadius,     presetPath);
     prRadialStartAngle = GetPrivateProfileIntW(L"PlayerResistWidget", L"RadialStartAngle", prRadialStartAngle, presetPath);
@@ -1680,6 +1702,7 @@ void Settings::Load() {
     hvTriggerCollectibles    = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerCollectibles",    hvTriggerCollectibles    ? 1 : 0, presetPath) != 0;
     hvTriggerPinnedItems     = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerPinnedItems",     hvTriggerPinnedItems     ? 1 : 0, presetPath) != 0;
     hvTriggerStableMount     = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerStableMount",     hvTriggerStableMount     ? 1 : 0, presetPath) != 0;
+    hvTriggerPlayerSupplies  = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerPlayerSupplies",  hvTriggerPlayerSupplies  ? 1 : 0, presetPath) != 0;
 
     EnemyTargetSettings::Load();
 
@@ -2142,6 +2165,8 @@ void Settings::Save() {
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", peBadgeBgColor); WritePrivateProfileStringW(L"PlayerEquipWidget", L"BadgeBgColor", buf, presetPath); }
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"BadgeOffsetX",  toWStr(peBadgeOffsetX).c_str(),              presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"BadgeOffsetY",  toWStr(peBadgeOffsetY).c_str(),              presetPath);
+    WritePrivateProfileStringW(L"PlayerEquipWidget", L"ReadoutOffsetX", toWStr(peReadoutOffsetX).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerEquipWidget", L"ReadoutOffsetY", toWStr(peReadoutOffsetY).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"ChargeStyle",   toWStr(peChargeStyle).c_str(),               presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"ChargeBarWidth", toWStr(peChargeBarWidth).c_str(),           presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"ChargeBarHeight", toWStr((int)(peChargeBarHeight * 100)).c_str(), presetPath);
@@ -2230,6 +2255,8 @@ void Settings::Save() {
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", prStripColor); WritePrivateProfileStringW(L"PlayerResistWidget", L"StripColor", buf, presetPath); }
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", prDiscBorderColor); WritePrivateProfileStringW(L"PlayerResistWidget", L"DiscBorderColor", buf, presetPath); }
     WritePrivateProfileStringW(L"PlayerResistWidget", L"ShowValue", toWStr(prShowValue ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerResistWidget", L"ValueOffsetX", toWStr(prValueOffsetX).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerResistWidget", L"ValueOffsetY", toWStr(prValueOffsetY).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"IconFill", toWStr(prIconFill ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"RadialRadius",     toWStr(prRadialRadius).c_str(),     presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"RadialStartAngle", toWStr(prRadialStartAngle).c_str(), presetPath);
@@ -2319,6 +2346,7 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerCollectibles",    toWStr(hvTriggerCollectibles    ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerPinnedItems",     toWStr(hvTriggerPinnedItems     ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerStableMount",     toWStr(hvTriggerStableMount     ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"HUDVisibility", L"TriggerPlayerSupplies",  toWStr(hvTriggerPlayerSupplies  ? 1 : 0).c_str(), presetPath);
 
     WritePrivateProfileStringW(L"PartySheet", L"UseFullscreenMode", toWStr(psUseFullscreenMode ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PartySheet", L"V2LiveCharacter", toWStr(psV2LiveCharacter ? 1 : 0).c_str(), presetPath);
@@ -2431,6 +2459,7 @@ void Settings::Save() {
     swprintf_s(hexBuf, L"%06X", inspectCardBgColor & 0xFFFFFF);
     WritePrivateProfileStringW(L"InspectCard", L"BgColor", hexBuf, presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"BgOpacity", toWStr(static_cast<int>(inspectCardBgOpacity * 100)).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"BgRounding", toWStr(icBgRounding).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"UseCustomBackground", toWStr(icUseCustomBackground ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"BackgroundIndex", toWStr(icBackgroundIndex).c_str(), presetPath);
     swprintf_s(hexBuf, L"%06X", inspectCardNameColor & 0xFFFFFF);
@@ -2450,6 +2479,15 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"InspectCard", L"StaminaColor", hexBuf, presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"ShowCreatureTypeBadges", toWStr(icShowCreatureTypeBadges ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"ShowKYEResists", toWStr(icShowKYEResists ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"CardLayout", toWStr(icCardLayout).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"ShowGold", toWStr(icShowGold ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"LookAtRange", toWStr(icLookAtRange).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"Placement", toWStr(icPlacement).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"FollowGap", toWStr(icFollowGap).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"ShowInspectHint", toWStr(icShowInspectHint ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"HintNonHostile", toWStr(icHintNonHostile ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"HintInCombat", toWStr(icHintInCombat ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"ShowInspectingMarker", toWStr(icShowInspectingMarker ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"FontScale", toWStr(static_cast<int>(inspectCardFontScale * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"Scale", toWStr(static_cast<int>(inspectCardScale * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"BodyFontScale", toWStr(static_cast<int>(icBodyFontScale * 100)).c_str(), presetPath);
@@ -2845,6 +2883,8 @@ void Settings::Save() {
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", phSuppliesBorderColor); WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"BorderColor", buf, presetPath); }
     WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"BorderWidth", toWStr(phSuppliesBorderWidth).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"CornerRadius", toWStr(phSuppliesCornerRadius).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"Spacing", toWStr(phSuppliesSpacing).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"NameScale", toWStr(phSuppliesNameScale).c_str(), presetPath);
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", phSuppliesFoodColor);       WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"FoodColor",       buf, presetPath); }
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", phSuppliesDrinksColor);     WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"DrinksColor",     buf, presetPath); }
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", phSuppliesDirtyWaterColor); WritePrivateProfileStringW(L"PlayerSuppliesWidget", L"DirtyWaterColor", buf, presetPath); }
@@ -2920,6 +2960,8 @@ void Settings::Save() {
     { wchar_t buf[16]; swprintf_s(buf, L"%08X", peBadgeBgColor); WritePrivateProfileStringW(L"PlayerEquipWidget", L"BadgeBgColor", buf, presetPath); }
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"BadgeOffsetX",  toWStr(peBadgeOffsetX).c_str(),               presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"BadgeOffsetY",  toWStr(peBadgeOffsetY).c_str(),               presetPath);
+    WritePrivateProfileStringW(L"PlayerEquipWidget", L"ReadoutOffsetX", toWStr(peReadoutOffsetX).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerEquipWidget", L"ReadoutOffsetY", toWStr(peReadoutOffsetY).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"ChargeStyle",   toWStr(peChargeStyle).c_str(),                presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"ChargeBarWidth", toWStr(peChargeBarWidth).c_str(),            presetPath);
     WritePrivateProfileStringW(L"PlayerEquipWidget", L"ChargeBarHeight", toWStr((int)(peChargeBarHeight * 100)).c_str(), presetPath);
@@ -3006,6 +3048,8 @@ void Settings::Save() {
     swprintf_s(hexBuf, L"%08X", prSpeedColor);     WritePrivateProfileStringW(L"PlayerResistWidget", L"SpeedColor",     hexBuf, presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"Layout",  toWStr(prLayout).c_str(),  presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"ShowValue", toWStr(prShowValue ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerResistWidget", L"ValueOffsetX", toWStr(prValueOffsetX).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerResistWidget", L"ValueOffsetY", toWStr(prValueOffsetY).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"IconFill", toWStr(prIconFill ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"RadialRadius",     toWStr(prRadialRadius).c_str(),     presetPath);
     WritePrivateProfileStringW(L"PlayerResistWidget", L"RadialStartAngle", toWStr(prRadialStartAngle).c_str(), presetPath);
@@ -3148,6 +3192,7 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerCollectibles",    toWStr(hvTriggerCollectibles    ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerPinnedItems",     toWStr(hvTriggerPinnedItems     ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerStableMount",     toWStr(hvTriggerStableMount     ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"HUDVisibility", L"TriggerPlayerSupplies",  toWStr(hvTriggerPlayerSupplies  ? 1 : 0).c_str(), presetPath);
 
     EnemyTargetSettings::Save();
 

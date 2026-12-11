@@ -157,8 +157,8 @@ namespace EffectAttribution {
         static const std::vector<Record> kEmpty;
         if (!actor) return kEmpty;
 
-        static int s_frame = -1;
-        static std::unordered_map<RE::FormID, std::vector<Record>> s_cache;
+        thread_local int s_frame = -1;
+        thread_local std::unordered_map<RE::FormID, std::vector<Record>> s_cache;
         const int frame = ImGui::GetFrameCount();
         if (frame != s_frame) {
             s_frame = frame;

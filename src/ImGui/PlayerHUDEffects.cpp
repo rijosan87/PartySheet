@@ -24,8 +24,20 @@ namespace PlayerHUDEffects {
 
     static bool g_ForcePos       = false;
     static int  g_PrevEffectCount = 0;
+    static ImVec2 g_ContentSize(0.0f, 0.0f);
 
     void ForceReposition() { g_ForcePos = true; }
+
+    void KeepPlaceOnAnchorChange(int oldAnchor)
+    {
+        auto* settings = Settings::GetSingleton();
+        const ImVec2 oldPos(static_cast<float>(settings->phEffectPosX), static_cast<float>(settings->phEffectPosY));
+        const ImVec2 topLeft = HUDFlow::TopLeftFromAnchor(oldPos, g_ContentSize, static_cast<HUDFlow::Corner>(oldAnchor));
+        const ImVec2 newPos = HUDFlow::AnchorFromTopLeft(topLeft, g_ContentSize, static_cast<HUDFlow::Corner>(settings->phEffectAnchor));
+        settings->phEffectPosX = static_cast<int>(std::lround(newPos.x));
+        settings->phEffectPosY = static_cast<int>(std::lround(newPos.y));
+        g_ForcePos = true;
+    }
 
     // ── Master scale helpers ────────────────────────────────────────────────
     static float MasterScale()
@@ -232,6 +244,7 @@ namespace PlayerHUDEffects {
         std::vector<ImVec2> sizes;
         for (const auto& item : items) sizes.push_back(HudItem::Measure(item, style));
         const ImVec2 contentSize = HUDFlow::Arrange(sizes, flow).size;
+        g_ContentSize = contentSize;
         const ImVec2 anchor(static_cast<float>(settings->phEffectPosX), static_cast<float>(settings->phEffectPosY));
 
         static ImVec2 lastSize(-1.0f, -1.0f);
@@ -355,6 +368,7 @@ namespace PlayerHUDEffects {
 
         float extraH = settings->phShowEffectTimeText
                        ? ImGui::GetFont()->LegacySize * settings->phEffectTimeTextScale + 8.0f : 0.0f;
+        g_ContentSize = ImVec2(gridW, gridH + extraH);
 
         {
             static float s_LastW = -1.0f, s_LastH = -1.0f;

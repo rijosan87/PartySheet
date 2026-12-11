@@ -17,10 +17,12 @@ public:
     void LoadFonts(ImGuiIO& io);
     ImFont* GetBaseFont() const { return baseFont; }
     float GetHeadingSize() const;
+    ImFont* GetDisplayFont() const { return displayFont ? displayFont : baseFont; }
 private:
     FontManager() = default;
     FontManager(const FontManager&) = delete;
     FontManager& operator=(const FontManager&) = delete;
     std::string GetFontPath(const std::string& language);
     ImFont* baseFont = nullptr;
+    ImFont* displayFont = nullptr;
 };

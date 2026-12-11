@@ -13,6 +13,7 @@
 #include "../../includes/ImGui/PartySheetV2InventoryModal.h"
 #include "../../includes/ImGui/PartySheetV2StatusModal.h"
 #include "../../includes/ImGui/InspectCard.h"
+#include "../../includes/ImGui/InspectHint.h"
 #include "../../includes/ImGui/CharacterSheet.h"
 #include "../../includes/ImGui/WidgetStableMount.h"
 #include "../../includes/ImGui/WidgetHorsePicker.h"
@@ -982,6 +983,8 @@ namespace ImGuiRenderer {
                 EnemyList::Tick();
                 CombatTarget::Tick();
                 EnemyTargetData::Tick();
+                InspectHint::Tick();
+                InspectCard::Tick();
                 
                 if (PartySheet::IsVisible()) {
                     g_LastPSVisibleTime = std::chrono::steady_clock::now();
@@ -1031,6 +1034,8 @@ namespace ImGuiRenderer {
                         PlayerHUDEquipment::Render();
                         if (PerfStats::g_Enabled) ++PerfStats::g_Current.imguiRenderPasses;
                         PerfStats::EndPHEquip();
+
+                        InspectHint::Render();
 
                         if (InspectCard::IsVisible()) {
                             InspectCard::Render();

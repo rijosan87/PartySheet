@@ -642,6 +642,8 @@ public:
     std::uint32_t phSuppliesBorderColor    = 0xFF2D2626;
     std::int32_t  phSuppliesBorderWidth  = 2;
     std::int32_t  phSuppliesCornerRadius = 50;
+    std::int32_t  phSuppliesSpacing      = 6;
+    std::int32_t  phSuppliesNameScale    = 85;
     std::uint32_t phSuppliesFoodColor       = 0xFFFF8C32;
     std::uint32_t phSuppliesDrinksColor     = 0xFF4FC8E0;
     std::uint32_t phSuppliesDirtyWaterColor = 0xFFB49A64;
@@ -732,6 +734,8 @@ public:
     std::uint32_t peBadgeBgColor   = 0xDB212121;
     std::int32_t  peBadgeOffsetX   = -4;
     std::int32_t  peBadgeOffsetY   = -4;
+    std::int32_t  peReadoutOffsetX = -4;
+    std::int32_t  peReadoutOffsetY = -4;
     std::int32_t  peChargeStyle    = 1;
     std::int32_t  peChargeBarWidth = 8;
     float         peChargeBarHeight = 0.20f;
@@ -846,6 +850,8 @@ public:
     std::int32_t  prDiscBorderWidth = 2;
     std::int32_t  prDiscRadius      = 50;
     bool          prShowValue      = true;
+    std::int32_t  prValueOffsetX   = 0;
+    std::int32_t  prValueOffsetY   = 0;
     bool          prIconFill       = false;
     // Radial layout: entries ride a circle around the window center, each with a value ring.
     std::int32_t  prRadialRadius     = 70;
@@ -1003,6 +1009,7 @@ public:
     bool  hvTriggerCollectibles    = true;
     bool  hvTriggerPinnedItems     = true;
     bool  hvTriggerStableMount     = true;
+    bool  hvTriggerPlayerSupplies  = false;
 
     // Portrait & bar border colors (RGB)
     std::uint32_t psPortraitOuterBorderColor = 0x1E1E23;
@@ -1102,6 +1109,7 @@ public:
     std::int32_t inspectCardPosY = 280;
     std::int32_t inspectCardBgColor = 0x0D0D1A;
     float inspectCardBgOpacity = 0.95f;
+    std::int32_t icBgRounding = 8;
     bool icUseCustomBackground = true;
     std::int32_t icBackgroundIndex = 1;
     float inspectCardFontScale = 1.0f;
@@ -1129,6 +1137,15 @@ public:
     // Know Your Enemy 2 integration (see InspectCardKYE.cpp)
     bool icShowCreatureTypeBadges = true;
     bool icShowKYEResists = true;
+    std::int32_t icCardLayout = 0;
+    bool icShowGold = true;
+    std::int32_t icPlacement = 0;
+    std::int32_t icFollowGap = 40;
+    std::int32_t icLookAtRange = 3000;
+    bool         icShowInspectHint = true;
+    bool         icHintNonHostile = false;
+    bool         icHintInCombat = false;
+    bool         icShowInspectingMarker = true;
 
     // Character Sheet               (colors: 6-hex RGB, 8-hex ARGB)
     bool enableCharacterSheet = true;

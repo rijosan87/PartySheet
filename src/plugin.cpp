@@ -14,6 +14,7 @@
 #include "../includes/Utils/EnemyKind.h"
 #include "../includes/Utils/EnemyEvents.h"
 #include "../includes/Utils/CombatTarget.h"
+#include "../includes/Utils/TargetPicker.h"
 
 #include "BuildInfo.h"
 
@@ -118,7 +119,35 @@ static RE::Actor* GetCrosshairTarget() {
     return ref->As<RE::Actor>();
 }
 
-static RE::Actor* GetLockedTargetFromTrueHUD() {
+namespace InspectAim {
+    constexpr float kDefaultDistance = 3000.0f;
+    constexpr float kMaxAngleDegrees = 20.0f;
+    constexpr auto kRepickInterval = std::chrono::milliseconds(100);
+
+    RE::ActorHandle                       s_lastPick;
+    std::chrono::steady_clock::time_point s_lastPickTime{};
+
+    RE::Actor* Pick(RE::ActorHandle a_current, bool a_forceFresh)
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (a_forceFresh || now - s_lastPickTime >= kRepickInterval) {
+            s_lastPickTime = now;
+            s_lastPick = {};
+            if (auto* lists = RE::ProcessLists::GetSingleton()) {
+                std::vector<RE::ActorHandle> candidates(lists->highActorHandles.begin(), lists->highActorHandles.end());
+                const auto* settings = Settings::GetSingleton();
+                const float range = settings ? static_cast<float>(settings->icLookAtRange) : kDefaultDistance;
+                TargetPicker::Options options{ range, kMaxAngleDegrees, false };
+                options.current = a_current;
+                s_lastPick = TargetPicker::PickBest(candidates, options).actor;
+            }
+        }
+        const RE::NiPointer<RE::Actor> actor = s_lastPick.get();
+        return actor.get();
+    }
+}
+
+RE::Actor* GetLockedTargetFromTrueHUD(RE::ActorHandle a_current = {}, bool a_forceFresh = false) {
     if (auto tdmTarget = GetCurrentTDMTarget()) {
         return tdmTarget;
     }
@@ -127,7 +156,7 @@ static RE::Actor* GetLockedTargetFromTrueHUD() {
         return cs;
     }
 
-    return nullptr;
+    return InspectAim::Pick(a_current, a_forceFresh);
 }
 
 std::function<void(uint32_t)> g_hkCaptureCb = nullptr;
@@ -225,7 +254,7 @@ public:
     // Shared by the Inspect hotkey and API v2 so target/ISM state stays in sync. Caller handles the menu gate.
     PartySheetAPI::APIResult OpenInspect() {
         auto* settings = Settings::GetSingleton();
-        RE::Actor* target = GetLockedTargetFromTrueHUD();
+        RE::Actor* target = GetLockedTargetFromTrueHUD({}, true);
         if (!settings || !target) {
             isStatsVisible = false;
             lastTarget = RE::ActorHandle();
@@ -337,7 +366,7 @@ public:
                 }
             }
 
-            RE::Actor* actor = GetLockedTargetFromTrueHUD();
+            RE::Actor* actor = GetLockedTargetFromTrueHUD(lastTarget);
 
             if (!actor) {
                 if (!ImGuiRenderer::IsVisible() && !isOpeningSettings) {

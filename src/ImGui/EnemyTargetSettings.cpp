@@ -61,6 +61,8 @@ namespace EnemyTargetSettings {
         values.barStyle = ReadInt(L"BarStyle", values.barStyle);
         values.healthColor = ReadHex(L"HealthColor", values.healthColor);
         values.showHealthText = ReadBool(L"ShowHealthText", values.showHealthText);
+        values.tilesPerSide = ReadInt(L"TilesPerSide", values.tilesPerSide);
+        values.tileGap = ReadInt(L"TileGap", values.tileGap);
         values.showPortrait = ReadBool(L"ShowPortrait", values.showPortrait);
         values.showResources = ReadBool(L"ShowResources", values.showResources);
         values.showResists = ReadBool(L"ShowResists", values.showResists);
@@ -80,6 +82,8 @@ namespace EnemyTargetSettings {
         WriteInt(L"BarStyle", values.barStyle);
         WriteHex(L"HealthColor", values.healthColor);
         WriteBool(L"ShowHealthText", values.showHealthText);
+        WriteInt(L"TilesPerSide", values.tilesPerSide);
+        WriteInt(L"TileGap", values.tileGap);
         WriteBool(L"ShowPortrait", values.showPortrait);
         WriteBool(L"ShowResources", values.showResources);
         WriteBool(L"ShowResists", values.showResists);

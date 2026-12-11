@@ -33,6 +33,17 @@ void FontManager::LoadFonts(ImGuiIO& io) {
         baseFont = io.Fonts->Fonts[0];
     }
 
+    displayFont = nullptr;
+    const std::string displayPath = "Data/SKSE/Plugins/fonts/" + settings->language + "_display.ttf";
+    if (std::filesystem::exists(displayPath)) {
+        displayFont = io.Fonts->AddFontFromFileTTF(displayPath.c_str(), baseFontSize, &fontConfig);
+        if (displayFont && !fontPath.empty()) {
+            ImFontConfig fallback = fontConfig;
+            fallback.MergeMode = true;
+            io.Fonts->AddFontFromFileTTF(fontPath.c_str(), baseFontSize, &fallback);
+        }
+    }
+
 }
 
 float FontManager::GetHeadingSize() const {

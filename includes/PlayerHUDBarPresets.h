@@ -331,7 +331,7 @@ namespace PlayerHUDBarPresets
         s.phShowEffectBadges = false;
         s.phPortraitAlwaysVisible = true;
         s.phPortraitFrameEnabled = false;
-        s.phPortraitBorderWidth = 0;
+        s.phPortraitBorderWidth = 2;
         s.phLevelBadgeOnPortrait = false;
         s.phShowXP = true;
         s.phXPAsBar = true;
@@ -341,6 +341,7 @@ namespace PlayerHUDBarPresets
         s.phShowStamina = false;
         s.phShowRegenPip = false;
         s.phShowFortify = false;
+        s.phShowBarText = false;
     }
 
     // Bar-only showcase: keep Halo, XP, and behavior preferences intact.
@@ -370,7 +371,7 @@ namespace PlayerHUDBarPresets
         s.phPortraitSize = 66;
         s.phPortraitColumnSpacing = 20;
         s.phBarStyleEnabled = true;
-        s.phShowXP = true;
+        s.phShowXP = false;
         s.phXPAsBar = true;
         s.phXPBarWidth = 214;
         s.phXPBarHeight = 8;
@@ -508,6 +509,7 @@ namespace PlayerHUDBarPresets
         s.phXPAnnotationOffsetX = 0;
         s.phXPAnnotationOffsetY = 0;
         if (index == 6) {
+            s.phPortraitLive = false;
             ApplyIndividualBarTextures(s);
             return;
         }
@@ -529,6 +531,7 @@ namespace PlayerHUDBarPresets
         s.phLevelBadgeOnPortrait = true;
         s.phShowFortify = true;
         s.phShowEffectBadges = true;
+        s.phPortraitLive = (index == 0 || index == 2 || index == 5);
         switch (index) {
         case 0:  ApplyAnimatedPortrait(s); break;
         case 1:  ApplyCustomBarDesign(s);  break;

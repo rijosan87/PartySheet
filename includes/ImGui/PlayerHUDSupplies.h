@@ -7,4 +7,6 @@ namespace PlayerHUDSupplies {
     void RenderPreview();
 
     void ForceReposition();
+
+    void KeepPlaceOnAnchorChange(int oldAnchor);
 }

@@ -1,8 +1,24 @@
 #pragma once
 #include <imgui.h>
+#include <cstdio>
 #include <cstring>
 
 namespace SettingsWidgets {
+
+    struct PartHeader {
+        bool open = false;
+        bool indented = false;
+        PartHeader(const char* title, const char* id, bool shown) {
+            char label[96];
+            snprintf(label, sizeof(label), "%s%s###%s", title, shown ? "" : " (off)", id);
+            if (!ImGui::CollapsingHeader(label)) return;
+            ImGui::Indent(20);
+            indented = true;
+            if (!shown) ImGui::TextDisabled("Off, turn on in General");
+            open = shown;
+        }
+        ~PartHeader() { if (indented) ImGui::Unindent(20); }
+    };
 
     inline bool SegmentedPicker(const char* label, int* current, const char* const items[], int count,
                                 const char* const tooltips[] = nullptr)

@@ -195,6 +195,7 @@ namespace PlayerHUDEffectsPresets
 
     inline void ApplyPreset(Settings& s, std::size_t index)
     {
+        s.phEffectStyle = 0;
         switch (index) {
         case 0:  ApplyDefault(s);      break;
         case 1:  ApplyCompact(s);      break;

@@ -45,6 +45,8 @@ namespace PlayerHUDEquipmentPresets
         s.peBadgeBgColor    = 0xDB4B4B4B;
         s.peBadgeOffsetX    = -4;
         s.peBadgeOffsetY    = -4;
+        s.peReadoutOffsetX  = -4;
+        s.peReadoutOffsetY  = -4;
         s.peShowDamage      = true;
         s.peIconBgEnabled   = true;
         s.peIconBgShape     = 0;
@@ -108,6 +110,8 @@ namespace PlayerHUDEquipmentPresets
         s.peIconZoom         = 1.1f;
         s.peBadgeOffsetX     = 0;
         s.peBadgeOffsetY     = -6;
+        s.peReadoutOffsetX  = 0;
+        s.peReadoutOffsetY  = -6;
         s.peBadgeBgColor     = 0xE0141210;
         s.peNameAlignment    = 1;
         s.peNameFontScale    = 0.78f;
@@ -130,6 +134,8 @@ namespace PlayerHUDEquipmentPresets
         s.peWeaponRotation   = 0.0f;
         s.peBadgeOffsetX    = 0;
         s.peBadgeOffsetY    = 0;
+        s.peReadoutOffsetX  = 0;
+        s.peReadoutOffsetY  = 0;
         s.peBadgeBgColor     = 0xE0202024;
         s.peShowAura        = true;
         s.peLayout        = 3;
@@ -178,6 +184,8 @@ namespace PlayerHUDEquipmentPresets
         s.peIconZoom         = 1.15f;
         s.peBadgeOffsetX    = 0;
         s.peBadgeOffsetY    = 0;
+        s.peReadoutOffsetX  = 0;
+        s.peReadoutOffsetY  = 0;
         s.peBadgeBgColor     = 0xE0202024;
         s.peShowAura         = true;
         s.peLayout        = 5;

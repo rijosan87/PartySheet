@@ -115,6 +115,12 @@ namespace PlayerHUDEquipment {
     void ForceReposition() { g_ForcePos = true; }
     void MarkSlotsDirty()  { g_SlotsDirty = true; }
 
+    bool DurabilityAvailable()
+    {
+        static const bool loaded = GetModuleHandleW(L"EquipmentDurabilitySystem-NG.dll") != nullptr;
+        return loaded;
+    }
+
     void NotifyShoutPressed()
     {
         HUDVisibility::Trigger(HUDVisibility::WidgetID::PlayerEquip);
@@ -206,7 +212,7 @@ namespace PlayerHUDEquipment {
 
     static float ResolveDurability(RE::PlayerCharacter* player, RE::TESForm* form, bool isLeftHand)
     {
-        if (!form) return -1.0f;
+        if (!form || !DurabilityAvailable()) return -1.0f;
         const bool isWeapon = form->IsWeapon();
         const bool isArmor  = form->IsArmor();
         if (!isWeapon && !isArmor) return -1.0f;
@@ -1282,8 +1288,8 @@ namespace PlayerHUDEquipment {
                 tb.fillColor     = 0xFF50AAFF;
                 tb.edgeLightSize = barH * 0.4f;
                 HUDDraw::DrawTimerBarV(dl,
-                    ImVec2(screenPos.x + w - barW - ScalePx(3.0f + s->peBadgeOffsetX),
-                           anchor.Min.y + ScalePx(3.0f + s->peBadgeOffsetY)), tb);
+                    ImVec2(screenPos.x + w - barW - ScalePx(3.0f + s->peReadoutOffsetX),
+                           anchor.Min.y + ScalePx(3.0f + s->peReadoutOffsetY)), tb);
             } else {
                 char chargeStr[16];
                 if (data.enchantChargeMax > 0.0f) {
@@ -1293,14 +1299,14 @@ namespace PlayerHUDEquipment {
                     snprintf(chargeStr, sizeof(chargeStr), "%.0f", data.enchantCharge);
                 }
                 HUDDraw::DrawBadge(dl,
-                    ImVec2(screenPos.x + w - ScalePx(2.0f + s->peBadgeOffsetX), anchor.Min.y + ScalePx(2.0f + s->peBadgeOffsetY)),
+                    ImVec2(screenPos.x + w - ScalePx(2.0f + s->peReadoutOffsetX), anchor.Min.y + ScalePx(2.0f + s->peReadoutOffsetY)),
                     1, chargeStr, MakeBadgeStyle(0xFF64C8FF));
             }
         }
 
         {
-            const ImVec2 blAnchor(screenPos.x + ScalePx(2.0f + s->peBadgeOffsetX),
-                                  anchor.Max.y - ScalePx(2.0f + s->peBadgeOffsetY));
+            const ImVec2 blAnchor(screenPos.x + ScalePx(2.0f + s->peReadoutOffsetX),
+                                  anchor.Max.y - ScalePx(2.0f + s->peReadoutOffsetY));
             if (s->peShowDamage && data.weaponDamage >= 0.0f && data.ammoCount < 0) {
                 char damageStr[16];
                 snprintf(damageStr, sizeof(damageStr), "%.0f", data.weaponDamage + data.enchantDamage);
@@ -1328,9 +1334,8 @@ namespace PlayerHUDEquipment {
             const float pipW   = ScalePx(4.0f) * sc;
             const float pipGap = ScalePx(2.0f) * sc;
             const float pipH   = h * 0.22f * sc;
-            // Anchor to the slot's bottom-RIGHT corner: the right edge and bottom
-            const float rightEdge = screenPos.x + w - ScalePx(3.0f + s->peBadgeOffsetX);
-            const float pipBot    = anchor.Max.y - ScalePx(9.0f + s->peBadgeOffsetY);
+            const float rightEdge = screenPos.x + w - ScalePx(3.0f + s->peReadoutOffsetX);
+            const float pipBot    = anchor.Max.y - ScalePx(9.0f + s->peReadoutOffsetY);
             const float pipTop    = pipBot - pipH;
 
             for (int i = 0; i < kPipCount; ++i) {

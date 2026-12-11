@@ -17,6 +17,7 @@
 #include "../../includes/FontManager.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/UIAnimation.h"
+#include "../../includes/LivePortraitsBridge.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -466,6 +467,8 @@ namespace PlayerHUD {
                         portrait = TextureManager::GetTexture("Data\\Interface\\PartySheet\\Portraits\\VampireLord.jpg");
                     else if (transform == PlayerStatus::TransformState::Werebear)
                         portrait = TextureManager::GetTexture("Data\\Interface\\PartySheet\\Portraits\\Werebear.jpg");
+                    if (!portrait && Settings::GetSingleton()->phPortraitLive)
+                        portrait = LivePortraitsBridge::GetPortrait(RE::PlayerCharacter::GetSingleton());
                     if (!portrait) {
                         if (auto* sprite = GetPlayerSpriteFrame(spriteUVMin, spriteUVMax))
                             portrait = sprite;
@@ -514,6 +517,31 @@ namespace PlayerHUD {
                     ImGui::Dummy(ImVec2(portSz, portSz));
                 }
             }
+            if (settings->phHaloEnable) {
+                auto fraction = [](float current, float maximum, float lostPoints) {
+                    const float fullMax = maximum + lostPoints;
+                    return fullMax > 0.0f ? std::clamp(current / fullMax, 0.0f, 1.0f) : 0.0f;
+                };
+                const bool hasMagicka = !isWerewolf && !isWerebear;
+                const float healthShare = settings->phHaloHealthShare / 100.0f;
+                const float otherShare = (1.0f - healthShare) * 0.5f;
+                const float shareSum = healthShare + otherShare * (hasMagicka ? 2.0f : 1.0f);
+                const HUDDraw::RingSegment segments[] = {
+                    { fraction(stats.health.current, stats.health.GetMax(), symptoms.health.Lost()),
+                      healthShare / shareSum, settings->phHealthColor },
+                    { fraction(stats.stamina.current, stats.stamina.GetMax(), symptoms.stamina.Lost()),
+                      otherShare / shareSum, settings->phStaminaColor },
+                    { fraction(stats.magicka.current, stats.magicka.GetMax(), symptoms.magicka.Lost()),
+                      hasMagicka ? otherShare / shareSum : 0.0f, settings->phMagickaColor },
+                };
+                HUDDraw::ResourceRingStyle ring;
+                ring.radius = portSz * 0.5f + haloThickness * 0.5f + haloOffset;
+                ring.thickness = haloThickness;
+                ring.gapDeg = static_cast<float>(settings->phHaloGap);
+                ring.segments = segments;
+                ring.segmentCount = 3;
+                HUDDraw::DrawResourceRing(dl, ImVec2(portX + portSz * 0.5f, portY + portSz * 0.5f), ring);
+            }
             if (settings->phPortraitBorderWidth > 0 && isDiamond) {
                 float bw = ScalePx(static_cast<float>(settings->phPortraitBorderWidth));
                 ImU32 bc = IM_COL32((settings->phPortraitBorderColor >> 16) & 0xFF,
@@ -538,6 +566,12 @@ namespace PlayerHUD {
                                            (settings->phXPColor >> 24) & 0xFF);
 
                     const float edgeLen = std::sqrt(2.0f) * portSz * 0.5f;
+                    if (xpFrac >= 1.0f) {
+                        dl->AddPolyline(p.data(), (int)p.size(), xpCol, ImDrawFlags_Closed, bw);
+                    } else if (xpFrac > 0.0f) {
+                        ImVec2 fillPts[5];
+                        int fillCount = 0;
+                        fillPts[fillCount++] = p[0];
                     float fillLen = 4.0f * edgeLen * xpFrac;
                     for (int i = 0; i < 4 && fillLen > 0.0f; ++i) {
                         ImVec2 a = p[i];
@@ -546,8 +580,10 @@ namespace PlayerHUD {
                             float t = fillLen / edgeLen;
                             b = ImVec2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
                         }
-                        dl->AddLine(a, b, xpCol, bw);
+                            fillPts[fillCount++] = b;
                         fillLen -= edgeLen;
+                        }
+                        dl->AddPolyline(fillPts, fillCount, xpCol, ImDrawFlags_None, bw);
                     }
 
                     char xpBuf[8];
@@ -643,32 +679,6 @@ namespace PlayerHUD {
                 snprintf(lvlBuf, sizeof(lvlBuf), "%d", static_cast<int>(player->GetLevel()));
                 HUDDraw::DrawBadge(dl, ImVec2(portX + portSz - ScalePx(2.0f) + ScalePx(settings->phLevelBadgeOffsetX), portY + portSz - ScalePx(2.0f) + ScalePx(settings->phLevelBadgeOffsetY)), 2, lvlBuf,
                                    MakeBadgeStyle());
-            }
-            if (settings->phHaloEnable) {
-                // Match the bars' unpenalized max so Survival reductions remain visible.
-                auto fraction = [](float current, float maximum, float lostPoints) {
-                    const float fullMax = maximum + lostPoints;
-                    return fullMax > 0.0f ? std::clamp(current / fullMax, 0.0f, 1.0f) : 0.0f;
-                };
-                const bool hasMagicka = !isWerewolf && !isWerebear;
-                const float healthShare = settings->phHaloHealthShare / 100.0f;
-                const float otherShare = (1.0f - healthShare) * 0.5f;
-                const float shareSum = healthShare + otherShare * (hasMagicka ? 2.0f : 1.0f);
-                const HUDDraw::RingSegment segments[] = {
-                    { fraction(stats.health.current, stats.health.GetMax(), symptoms.health.Lost()),
-                      healthShare / shareSum, settings->phHealthColor },
-                    { fraction(stats.stamina.current, stats.stamina.GetMax(), symptoms.stamina.Lost()),
-                      otherShare / shareSum, settings->phStaminaColor },
-                    { fraction(stats.magicka.current, stats.magicka.GetMax(), symptoms.magicka.Lost()),
-                      hasMagicka ? otherShare / shareSum : 0.0f, settings->phMagickaColor },
-                };
-                HUDDraw::ResourceRingStyle ring;
-                ring.radius = portSz * 0.5f + haloThickness * 0.5f + haloOffset;
-                ring.thickness = haloThickness;
-                ring.gapDeg = static_cast<float>(settings->phHaloGap);
-                ring.segments = segments;
-                ring.segmentCount = 3;
-                HUDDraw::DrawResourceRing(dl, ImVec2(portX + portSz * 0.5f, portY + portSz * 0.5f), ring);
             }
             curX += portSz + colSpacing;
         }

@@ -3,7 +3,6 @@
 // STATUS: Working
 // ImGui card for target character details.
 
-
 #include <RE/Skyrim.h>
 
 namespace InspectCard {
@@ -13,8 +12,11 @@ namespace InspectCard {
     void Hide();
     bool IsVisible();
     void Render();
+    void Tick();
     void RenderContent();
 
     RE::Actor* GetTargetActor();
     void SetTargetActor(RE::Actor* actor);
+
+    std::uint32_t MarkerColor(RE::Actor* actor);
 }

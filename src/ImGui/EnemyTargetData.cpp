@@ -21,12 +21,16 @@ namespace EnemyTargetData {
         constexpr auto kSlowRefresh = std::chrono::seconds(1);
         constexpr int  kMaxEffects = 8;
         constexpr std::size_t kMaxPawns = 24;
+        constexpr auto kFocusHold = std::chrono::seconds(2);
 
         std::atomic<bool> s_refreshQueued{ false };
         std::mutex        s_lock;
         Snapshot          s_target;
         Snapshot          s_lead;
         RE::FormID        s_leadID = 0;
+        std::vector<RE::FormID> s_arrivals;
+        RE::ActorHandle   s_lastAimed;
+        Clock::time_point s_lastAimedAt{};
         std::vector<Pawn> s_pawns;
         std::vector<RE::FormID> s_fallen;
         bool              s_wasAwake = false;
@@ -180,30 +184,71 @@ namespace EnemyTargetData {
             bool            boss = false;
         };
 
-        Lead FindLead()
+        bool IsAimed(CombatTarget::Source a_source)
         {
-            const auto enemies = EnemyList::Get();
-            for (const auto& enemy : enemies) {
+            using enum CombatTarget::Source;
+            return a_source == Aim || a_source == Crosshair || a_source == Linger;
+        }
+
+        const EnemyScan::Enemy* FindListed(const std::vector<EnemyScan::Enemy>& a_enemies, RE::ActorHandle a_handle)
+        {
+            for (const auto& enemy : a_enemies)
+                if (enemy.handle == a_handle) return &enemy;
+            return nullptr;
+        }
+
+        RE::ActorHandle PickFocus(const std::vector<EnemyScan::Enemy>& a_enemies)
+        {
+            const auto now = Clock::now();
+            const CombatTarget::Target pick = CombatTarget::Get();
+            if (IsAimed(pick.source) && FindListed(a_enemies, pick.actor)) {
+                s_lastAimed = pick.actor;
+                s_lastAimedAt = now;
+                return pick.actor;
+            }
+            if (now - s_lastAimedAt < kFocusHold && FindListed(a_enemies, s_lastAimed)) return s_lastAimed;
+            s_lastAimed = {};
+            return {};
+        }
+
+        bool HasJoined(const EnemyScan::Enemy& a_enemy)
+        {
+            return a_enemy.boss || a_enemy.inCombat || a_enemy.engaged || a_enemy.joined;
+        }
+
+        bool InFight(RE::FormID a_formID) { return std::ranges::find(s_arrivals, a_formID) != s_arrivals.end(); }
+
+        void NoteArrivals(const std::vector<EnemyScan::Enemy>& a_enemies)
+        {
+            for (const auto& enemy : a_enemies)
+                if (HasJoined(enemy) && !InFight(enemy.formID)) s_arrivals.push_back(enemy.formID);
+        }
+
+        Lead FindLead(const std::vector<EnemyScan::Enemy>& a_enemies)
+        {
+            for (const auto& enemy : a_enemies) {
                 if (!enemy.boss) continue;
                 s_leadID = enemy.formID;
                 return { enemy.handle, true };
             }
-            for (const auto& enemy : enemies)
+            for (const auto& enemy : a_enemies)
                 if (enemy.formID == s_leadID && enemy.inCombat) return { enemy.handle, false };
-
-            const EnemyScan::Enemy* strongest = nullptr;
-            for (const auto& enemy : enemies)
-                if (enemy.inCombat && !enemy.boss && (!strongest || enemy.level > strongest->level)) strongest = &enemy;
-            if (!strongest) return {};
-            s_leadID = strongest->formID;
-            return { strongest->handle, false };
+            for (const RE::FormID formID : s_arrivals) {
+                for (const auto& enemy : a_enemies) {
+                    if (enemy.formID != formID || !enemy.inCombat) continue;
+                    s_leadID = enemy.formID;
+                    return { enemy.handle, false };
+        }
+            }
+            return {};
         }
 
-        std::vector<Pawn> ReadPawns(RE::FormID a_aimed)
+        std::vector<Pawn> ReadPawns(const std::vector<EnemyScan::Enemy>& a_enemies, RE::FormID a_aimed)
         {
             std::vector<Pawn> pawns;
-            for (const auto& enemy : EnemyList::Get()) {
+            for (const auto& enemy : a_enemies) {
                 if (pawns.size() >= kMaxPawns) break;
+                if (!InFight(enemy.formID)) continue;
                 const RE::NiPointer<RE::Actor> actor = enemy.handle.get();
                 if (!actor) continue;
                 Pawn pawn;
@@ -211,7 +256,10 @@ namespace EnemyTargetData {
                 pawn.formID = enemy.formID;
                 pawn.name = enemy.name;
                 pawn.level = enemy.level;
-                pawn.health = actor->IsDead() ? 0.0f : ReadVital(actor.get(), RE::ActorValue::kHealth).Fraction();
+                const Vital health = ReadVital(actor.get(), RE::ActorValue::kHealth);
+                pawn.health = actor->IsDead() ? 0.0f : health.Fraction();
+                pawn.healthCurrent = actor->IsDead() ? 0.0f : (std::max)(health.current, 0.0f);
+                pawn.healthMax = health.max;
                 pawn.aimed = enemy.formID == a_aimed;
                 pawns.push_back(std::move(pawn));
             }
@@ -239,11 +287,14 @@ namespace EnemyTargetData {
         void Refresh()
         {
             s_refreshQueued = false;
-            Snapshot target = Read(CombatTarget::Get().actor, s_slowTarget);
-            const Lead lead = FindLead();
+            const auto enemies = EnemyList::Get();
+            const RE::ActorHandle focus = PickFocus(enemies);
+            Snapshot target = Read(focus, s_slowTarget);
+            NoteArrivals(enemies);
+            const Lead lead = FindLead(enemies);
             Snapshot leadSnapshot = Read(lead.handle, s_slowLead);
             leadSnapshot.boss = lead.boss;
-            std::vector<Pawn> pawns = ReadPawns(target.formID);
+            std::vector<Pawn> pawns = ReadPawns(enemies, target.formID);
             std::lock_guard lk(s_lock);
             AddFallen(NewlyFallen(s_pawns, pawns));
             s_target = std::move(target);
@@ -258,6 +309,8 @@ namespace EnemyTargetData {
             s_target = {};
             s_lead = {};
             s_leadID = 0;
+            s_lastAimed = {};
+            s_arrivals.clear();
             s_pawns.clear();
         }
     }

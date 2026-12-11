@@ -49,6 +49,7 @@ namespace ImGuiRenderer::SettingsUI {
             value = std::clamp(value < maximum ? value + 1 : maximum, minimum, maximum);
         ImGui::PopID();
     }
+    using SettingsWidgets::PartHeader;
 
     [[maybe_unused]] static void PushInnerHeader() {
         ImGui::PushStyleColor(ImGuiCol_Header,        IM_COL32(28, 42, 64, 255));
@@ -64,9 +65,29 @@ namespace ImGuiRenderer::SettingsUI {
 
     static const char* kPlayerHUDLabels[] = {
         "Player Stats", "Equipment", "Resistances",
-        "Resources",    "Survival",  "Disease",
-        "Active Effects",
+        "Resources",    "Needs",     "Supplies",
+        "Environment",  "Disease",   "Active Effects",
     };
+
+    static const ImVec4 kGroupHues[] = {
+        ImVec4(50, 170, 100, 0), ImVec4(79, 163, 160, 0), ImVec4(217, 138, 61, 0), ImVec4(154, 127, 200, 0),
+    };
+    static const int kPlayerHUDGroup[] = { 0, 0, 0, 1, 2, 2, 2, 3, 3 };
+
+    static ImU32 GroupTint(int sel, float brightness, float towardNavy) {
+        const ImVec4& h = kGroupHues[kPlayerHUDGroup[sel]];
+        const float navy[] = { 24.0f, 36.0f, 56.0f };
+        const float r = h.x * brightness + (navy[0] - h.x * brightness) * towardNavy;
+        const float g = h.y * brightness + (navy[1] - h.y * brightness) * towardNavy;
+        const float b = h.z * brightness + (navy[2] - h.z * brightness) * towardNavy;
+        return IM_COL32(static_cast<int>(r), static_cast<int>(g), static_cast<int>(b), 255);
+    }
+
+    static ImU32 GroupAccent(int sel) {
+        const ImVec4& h = kGroupHues[kPlayerHUDGroup[sel]];
+        return IM_COL32(static_cast<int>(h.x + (255 - h.x) * 0.15f), static_cast<int>(h.y + (255 - h.y) * 0.15f),
+                        static_cast<int>(h.z + (255 - h.z) * 0.15f), 255);
+    }
 
     static void DrawPlayerHUDSectionHeading(int sel) {
         if (sel < 0 || sel >= IM_ARRAYSIZE(kPlayerHUDLabels)) return;
@@ -77,8 +98,8 @@ namespace ImGuiRenderer::SettingsUI {
         const float  padX = 8.0f, padY = 5.0f;
         const float  th = ImGui::GetTextLineHeight() + padY * 2.0f;
 
-        dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + th), IM_COL32(40, 60, 88, 255), 3.0f);
-        dl->AddRectFilled(p0, ImVec2(p0.x + 3.0f, p0.y + th), IM_COL32(96, 152, 210, 255), 3.0f);
+        dl->AddRectFilled(p0, ImVec2(p0.x + w, p0.y + th), GroupTint(sel, 0.42f, 0.25f), 3.0f);
+        dl->AddRectFilled(p0, ImVec2(p0.x + 3.0f, p0.y + th), GroupAccent(sel), 3.0f);
         dl->AddText(ImVec2(p0.x + padX, p0.y + padY), IM_COL32(220, 232, 248, 255), kPlayerHUDLabels[sel]);
 
         ImGui::Dummy(ImVec2(w, th));
@@ -101,9 +122,9 @@ namespace ImGuiRenderer::SettingsUI {
             if (i % kPerRow != 0) ImGui::SameLine(0.0f, gap);
 
             const bool active = (sel == i);
-            ImGui::PushStyleColor(ImGuiCol_Button,        active ? IM_COL32(50, 76, 110, 255) : IM_COL32(24, 36, 56, 255));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? IM_COL32(58, 88, 124, 255) : IM_COL32(34, 50, 74, 255));
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive,  IM_COL32(64, 96, 134, 255));
+            ImGui::PushStyleColor(ImGuiCol_Button,        active ? GroupTint(i, 0.55f, 0.15f) : GroupTint(i, 0.30f, 0.35f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? GroupTint(i, 0.62f, 0.12f) : GroupTint(i, 0.40f, 0.28f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive,  GroupTint(i, 0.65f, 0.10f));
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f);
 
             if (ImGui::Button(kLabels[i], ImVec2(cardW, cardH)))
@@ -117,6 +138,69 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::Separator();
         ImGui::Spacing();
         return sel;
+    }
+
+    static void DrawSurvivalSharedStyle(Settings* settings) {
+        PartHeader part{"Shared Style", "SURVShared", true};
+        if (!part.open) return;
+        static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+        ImVec4 c;
+        ImGui::TextDisabled("Changes Needs, Supplies and Environment.");
+        ImGui::Spacing();
+
+        ImGui::TextDisabled("Text");
+        c = ColorUtils::ArgbToVec4(settings->phSurvivalLabelColor);
+        if (ImGui::ColorEdit4("Label##phSurvLabel", reinterpret_cast<float*>(&c), kArgb))
+            settings->phSurvivalLabelColor = ColorUtils::Vec4ToArgb(c);
+        {
+            int labelScaleInt = static_cast<int>(settings->phSurvivalLabelScale * 100);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            if (ImGui::SliderInt("##phSurvLabelScale", &labelScaleInt, 40, 200, "Label Scale %d%%, Needs and Environment"))
+                settings->phSurvivalLabelScale = static_cast<float>(labelScaleInt) / 100.0f;
+        }
+        ImGui::TextDisabled("Text Depth");
+        const SettingsWidgets::CheckItem textItems[] = {
+            { "Duotone##phSurvTxDuo", &settings->phSurvivalTextDuotone },
+            { "Outline##phSurvTxOl",  &settings->phSurvivalTextOutline },
+            { "Shadow##phSurvTxSh",   &settings->phSurvivalTextShadow },
+        };
+        SettingsWidgets::CheckboxGrid(textItems, IM_ARRAYSIZE(textItems));
+        if (settings->phSurvivalTextOutline) {
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderInt("##phSurvTxOlOp", &settings->phSurvivalTextOutlineOpacity, 0, 255, "Outline Opacity %d");
+        }
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Icon Depth");
+        const SettingsWidgets::CheckItem iconItems[] = {
+            { "Duotone##phSurvIconDuo",  &settings->phSurvivalIconDuotone },
+            { "Gloss##phSurvIconGloss",  &settings->phSurvivalIconGloss },
+            { "Glow##phSurvIconGlow",    &settings->phSurvivalIconGlow },
+            { "Outline##phSurvIconOl",   &settings->phSurvivalIconOutline },
+            { "Shadow##phSurvIconSh",    &settings->phSurvivalIconShadow },
+        };
+        SettingsWidgets::CheckboxGrid(iconItems, IM_ARRAYSIZE(iconItems));
+        if (settings->phSurvivalIconOutline) {
+            const float swatchW = ImGui::GetFrameHeight();
+            float olSliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
+            ImGui::SetNextItemWidth(olSliderW < 80.0f ? 80.0f : olSliderW);
+            ImGui::SliderInt("##phSurvIconOlW", &settings->phSurvivalIconOutlineWidth, 1, 3, "Outline Width %d px");
+            ImGui::SameLine();
+            c = ColorUtils::ArgbToVec4(settings->phSurvivalIconOutlineColor);
+            if (ImGui::ColorEdit4("##phSurvIconOlC", reinterpret_cast<float*>(&c), kArgb))
+                settings->phSurvivalIconOutlineColor = ColorUtils::Vec4ToArgb(c);
+        }
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Alarm");
+        c = ColorUtils::ArgbToVec4(settings->phSurvivalAlarmColor);
+        if (ImGui::ColorEdit4("Final Stage##phSurvAlarm", reinterpret_cast<float*>(&c), kArgb))
+            settings->phSurvivalAlarmColor = ColorUtils::Vec4ToArgb(c);
+        ImGui::SameLine();
+        ImGui::Checkbox("Alarm Pulse##phSurvAlarmPulse", &settings->phSurvivalAlarmPulse);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Needs and Supplies only.");
+        ImGui::Spacing();
     }
 
     void RenderPlayerHUDSection(Settings* settings, const ImVec2& displaySize) {
@@ -178,10 +262,12 @@ namespace ImGuiRenderer::SettingsUI {
 
             static constexpr ImGuiColorEditFlags kPHArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
 
-            if (ImGui::CollapsingHeader("General##PHGeneral")) {
+            const bool showAnyBar = settings->phShowHealth || settings->phShowMagicka || settings->phShowStamina;
+            const bool xpAsBar = (settings->phXPAsBar || (settings->phShowXP && !settings->phShowPortrait));
+            const bool showAnnotations = settings->phShowBarText || settings->phShowRegenPip || settings->phShowFortify;
+
+            if (PartHeader part{"General", "PHGeneral", true}; part.open) {
                 const char* modeItems[] = { "Always", "Combat Only" };
-                ImGui::TextDisabled("Layout / Behavior");
-                ImGui::Spacing();
 
                 if (settings->playerHudMode < 1) settings->playerHudMode = 1;
                 int modeIndex = settings->playerHudMode - 1;
@@ -208,379 +294,46 @@ namespace ImGuiRenderer::SettingsUI {
                 }
 
                 ImGui::Spacing();
-                if (ImGui::BeginTable("##PHItemsTable", 4, ImGuiTableFlags_PadOuterX | ImGuiTableFlags_SizingStretchSame)) {
-                    ImGui::TableNextRow();
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(255, 255, 255, 12));
-                    ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Show/Hide");
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Portrait##phShowPort", &settings->phShowPortrait);
-                    ImGui::TableSetColumnIndex(1); ImGui::Checkbox("Name##phName", &settings->phShowName);
-                    ImGui::TableSetColumnIndex(2); ImGui::Checkbox("Health##phHP", &settings->phShowHealth);
-                    ImGui::TableSetColumnIndex(3); ImGui::Checkbox("Magicka##phMP", &settings->phShowMagicka);
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Stamina##phSP", &settings->phShowStamina);
-                    ImGui::TableSetColumnIndex(1); ImGui::Checkbox("XP Ring##phXP", &settings->phShowXP);
-                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("XP ring and percent badge on the portrait.\nShows as a bar when the Portrait is hidden.");
-                    ImGui::TableSetColumnIndex(2); ImGui::Checkbox("XP Bar##phXPAsBar", &settings->phXPAsBar);
-                    ImGui::TableSetColumnIndex(3); ImGui::Checkbox("Bar Text##phBarText", &settings->phShowBarText);
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Lvl Badge##phLvlBadge", &settings->phLevelBadgeOnPortrait);
-                    ImGui::TableSetColumnIndex(1); ImGui::Checkbox("Regen Pip##phRegenPip", &settings->phShowRegenPip);
-                    ImGui::TableSetColumnIndex(2); ImGui::Checkbox("Stat Bonus##phShowFortify", &settings->phShowFortify);
-                    ImGui::TableSetColumnIndex(3); ImGui::Checkbox("Bar Icons##phBarIcons", &settings->phShowBarIcons);
-                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Show a health/magicka/stamina icon left of each bar.\nWith the Portrait on, raise Column Spacing to make room.");
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Halo##phHalo", &settings->phHaloEnable);
-
-                    ImGui::EndTable();
-                }
-                if (settings->phHaloEnable) {
-                    ImGui::Indent(20);
-                    ImGui::TextDisabled("Halo");
-                    ImGui::SliderInt("Health Share##phHaloHealthShare", &settings->phHaloHealthShare, 50, 90, "%d%%");
-                    ImGui::SliderInt("Thickness##phHaloThickness", &settings->phHaloThickness, 0, 12,
-                                     settings->phHaloThickness == 0 ? "Auto" : "%d px");
-                    ImGui::SliderInt("Segment Gap##phHaloGap", &settings->phHaloGap, 0, 10, "%d deg");
-                    ImGui::SliderInt("Ring Offset##phHaloOffset", &settings->phHaloOffset, 0, 12, "%d px");
-                    ImGui::Unindent(20);
-                }
-            }
-
-            if (ImGui::CollapsingHeader("Bars##PHBars")) {
-                const bool xpAsBar = (settings->phXPAsBar || (settings->phShowXP && !settings->phShowPortrait));
-                const bool showAnnotations = settings->phShowBarText || settings->phShowRegenPip || settings->phShowFortify;
-                bool overrideStyle = settings->phHealthBarStyleIndex > 0 ||
-                                     settings->phMagickaBarStyleIndex > 0 ||
-                                     settings->phStaminaBarStyleIndex > 0;
-
-                ImGui::TextDisabled("Shared");
-                ImGui::Spacing();
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##phBarW", &settings->phBarWidth, 60, 600, "Bar Width %d");
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##phBarSpacing", &settings->phBarSpacing, -12, 20, "Bar Spacing %d px");
-                const float rowWidth = ImGui::GetContentRegionAvail().x;
-                const float controlPadding = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x;
-                const float scaleWidth = controlPadding + ImGui::CalcTextSize("Scale Bar Width to Stat").x;
-                const float ghostWidth = controlPadding + ImGui::CalcTextSize("Damage Ghost").x;
-                const float flashWidth = controlPadding + ImGui::CalcTextSize("Empty Flash").x;
-                const float minGap = ImGui::GetStyle().ItemSpacing.x;
-                const bool allOnRow = scaleWidth + ghostWidth + flashWidth + minGap * 2.0f <= rowWidth;
-                const bool ghostOnFirstRow = allOnRow || scaleWidth + ghostWidth + minGap <= rowWidth;
-                const float sharedGap = allOnRow ? (rowWidth - scaleWidth - ghostWidth - flashWidth) * 0.5f : minGap;
-                ImGui::Checkbox("Scale Bar Width to Stat##phScaledW", &settings->phScaledBarWidth);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Bar width scales with each stat's max value.\nThe largest stat gets the full Bar Width; others shrink proportionally.\nMinimum width is 170px, capped by Bar Width, so text and regen pip stay readable.");
-                if (ghostOnFirstRow)
-                    ImGui::SameLine(0.0f, allOnRow ? sharedGap : rowWidth - scaleWidth - ghostWidth);
-                ImGui::Checkbox("Damage Ghost##phGhost", &settings->phDamageGhost);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("When you take damage, a pale segment lingers at the pre-hit HP value,\nthen drains down to the new value (vanilla-style hit feedback).");
-
-                if (allOnRow)
-                    ImGui::SameLine(0.0f, sharedGap);
-                else if (!ghostOnFirstRow && ghostWidth + flashWidth + minGap <= rowWidth)
-                    ImGui::SameLine(0.0f, rowWidth - ghostWidth - flashWidth);
-                {
-                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarPulseColor);
-                    if (ImGui::ColorEdit4("Empty Flash##phBarPulseCol", reinterpret_cast<float*>(&c), kPHArgb))
-                        settings->phBarPulseColor = ColorUtils::Vec4ToArgb(c);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Warning flash color when Magicka/Stamina hits empty.\nAlpha = flash strength, 0 = disable the flash.");
-                }
-
-                ImGui::Checkbox("Custom Bar Style##phBarStyleEnable", &settings->phBarStyleEnabled);
-                if (settings->phBarStyleEnabled) {
-                    ImGui::SameLine();
-                    ImGuiRenderer::RenderBackgroundPicker("PHBarStylePicker", settings->phBarStyleIndex, BackgroundManager::Type::BarStyle);
-                    ImGui::Indent(20);
-                    if (ImGui::Checkbox("Override##phIndividualBarStyles", &overrideStyle)) {
-                        const int selection = overrideStyle ? std::max(1, settings->phBarStyleIndex) : 0;
-                        settings->phHealthBarStyleIndex = selection;
-                        settings->phMagickaBarStyleIndex = selection;
-                        settings->phStaminaBarStyleIndex = selection;
-                    }
-                    ImGui::Unindent(20);
-                }
-
-                auto DrawIndividualWidth = [&](const char* label, const char* id, std::int32_t& width) {
-                    ImGui::BeginDisabled(settings->phScaledBarWidth);
-                    // Reserve the leftmost position for inheritance; actual widths start at 100 px.
-                    int displayWidth = width > 0 ? std::clamp(width, 100, 600) : 99;
-                    char format[64];
-                    snprintf(format, sizeof(format), width == 0 ? "%s Shared" : "%s %%d px", label);
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    if (ImGui::SliderInt(id, &displayWidth, 99, 600, format))
-                        width = displayWidth <= 99 ? 0 : std::clamp(displayWidth, 100, 600);
-                    ImGui::EndDisabled();
+                ImGui::TextDisabled("Portrait");
+                const SettingsWidgets::CheckItem portraitItems[] = {
+                    { "Halo##phHalo", &settings->phHaloEnable },
+                    { "Level Badge##phLvlBadge", &settings->phLevelBadgeOnPortrait },
+                    { "Name##phName", &settings->phShowName },
+                    { "Portrait##phShowPort", &settings->phShowPortrait },
                 };
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Health");
-                ImGui::Spacing();
-                if (settings->phBarStyleEnabled && overrideStyle) {
-                    int selection = settings->phHealthBarStyleIndex > 0 ? settings->phHealthBarStyleIndex : std::max(1, settings->phBarStyleIndex);
-                    const int previous = selection;
-                    ImGuiRenderer::RenderBackgroundPicker("PHHealthBarStylePicker", selection, BackgroundManager::Type::BarStyle);
-                    if (selection != previous) settings->phHealthBarStyleIndex = selection;
-                }
-                DrawIndividualWidth("Health Width", "##phHealthBarWidth", settings->phHealthBarWidth);
-                {
-                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phHealthColor);
-                    ImGui::SetNextItemWidth(-40.0f);
-                    ImGui::SliderInt("##phBarH", &settings->phBarHeight, 4, 600, "Health Bar Height %d");
-                    ImGui::SameLine();
-                    if (ImGui::ColorEdit4("##phHCol", reinterpret_cast<float*>(&c), kPHArgb))
-                        settings->phHealthColor = ColorUtils::Vec4ToArgb(c);
-                }
-                DrawPositionSlider("##phHpOffX", settings->phHpOffsetX, -3840, 3840, "Bar X %d px");
-                DrawPositionSlider("##phHpOffY", settings->phHpOffsetY, -2160, 2160, "Bar Y %d px");
-                if (showAnnotations) {
-                    DrawPositionSlider("##phHpAnnotationOffsetX", settings->phHpAnnotationOffsetX, -3840, 3840, "Annotation X %d px");
-                    DrawPositionSlider("##phHpAnnotationOffsetY", settings->phHpAnnotationOffsetY, -2160, 2160, "Annotation Y %d px");
-                }
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Magicka");
-                ImGui::Spacing();
-                if (settings->phBarStyleEnabled && overrideStyle) {
-                    int selection = settings->phMagickaBarStyleIndex > 0 ? settings->phMagickaBarStyleIndex : std::max(1, settings->phBarStyleIndex);
-                    const int previous = selection;
-                    ImGuiRenderer::RenderBackgroundPicker("PHMagickaBarStylePicker", selection, BackgroundManager::Type::BarStyle);
-                    if (selection != previous) settings->phMagickaBarStyleIndex = selection;
-                }
-                DrawIndividualWidth("Magicka Width", "##phMagickaBarWidth", settings->phMagickaBarWidth);
-                {
-                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phMagickaColor);
-                    ImGui::SetNextItemWidth(-40.0f);
-                    ImGui::SliderInt("##phBarHMp", &settings->phMagickaBarHeight, 4, 600, "Magicka Bar Height %d");
-                    ImGui::SameLine();
-                    if (ImGui::ColorEdit4("##phMCol", reinterpret_cast<float*>(&c), kPHArgb))
-                        settings->phMagickaColor = ColorUtils::Vec4ToArgb(c);
-                }
-                DrawPositionSlider("##phMpOffX", settings->phMpOffsetX, -3840, 3840, "Bar X %d px");
-                DrawPositionSlider("##phMpOffY", settings->phMpOffsetY, -2160, 2160, "Bar Y %d px");
-                if (showAnnotations) {
-                    DrawPositionSlider("##phMpAnnotationOffsetX", settings->phMpAnnotationOffsetX, -3840, 3840, "Annotation X %d px");
-                    DrawPositionSlider("##phMpAnnotationOffsetY", settings->phMpAnnotationOffsetY, -2160, 2160, "Annotation Y %d px");
-                }
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Stamina");
-                ImGui::Spacing();
-                if (settings->phBarStyleEnabled && overrideStyle) {
-                    int selection = settings->phStaminaBarStyleIndex > 0 ? settings->phStaminaBarStyleIndex : std::max(1, settings->phBarStyleIndex);
-                    const int previous = selection;
-                    ImGuiRenderer::RenderBackgroundPicker("PHStaminaBarStylePicker", selection, BackgroundManager::Type::BarStyle);
-                    if (selection != previous) settings->phStaminaBarStyleIndex = selection;
-                }
-                DrawIndividualWidth("Stamina Width", "##phStaminaBarWidth", settings->phStaminaBarWidth);
-                {
-                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phStaminaColor);
-                    ImGui::SetNextItemWidth(-40.0f);
-                    ImGui::SliderInt("##phBarHSp", &settings->phStaminaBarHeight, 4, 600, "Stamina Bar Height %d");
-                    ImGui::SameLine();
-                    if (ImGui::ColorEdit4("##phSCol", reinterpret_cast<float*>(&c), kPHArgb))
-                        settings->phStaminaColor = ColorUtils::Vec4ToArgb(c);
-                }
-                DrawPositionSlider("##phSpOffX", settings->phSpOffsetX, -3840, 3840, "Bar X %d px");
-                DrawPositionSlider("##phSpOffY", settings->phSpOffsetY, -2160, 2160, "Bar Y %d px");
-                if (showAnnotations) {
-                    DrawPositionSlider("##phSpAnnotationOffsetX", settings->phSpAnnotationOffsetX, -3840, 3840, "Annotation X %d px");
-                    DrawPositionSlider("##phSpAnnotationOffsetY", settings->phSpAnnotationOffsetY, -2160, 2160, "Annotation Y %d px");
-                }
-                if (settings->phShowXP || settings->phXPAsBar) {
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    ImGui::TextDisabled("XP");
-                    ImGui::Spacing();
-                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phXPColor);
-                    if (xpAsBar) {
-                        ImGui::SetNextItemWidth(-FLT_MIN);
-                        ImGui::SliderInt("##phXPBarWidth", &settings->phXPBarWidth, 0, 1000, "XP Bar Width %d px");
-                        if (ImGui::IsItemHovered()) ImGui::SetTooltip("0 = match the stat bar width");
-                        ImGui::SetNextItemWidth(-40.0f);
-                        ImGui::SliderInt("##phBarHXP", &settings->phXPBarHeight, 4, 50, "XP Bar Height %d");
-                        ImGui::SameLine();
-                    }
-                    if (ImGui::ColorEdit4("##phXCol", reinterpret_cast<float*>(&c), kPHArgb))
-                        settings->phXPColor = ColorUtils::Vec4ToArgb(c);
-                    if (xpAsBar) {
-                        DrawPositionSlider("##phXPBarOffX", settings->phXPBarOffsetX, -3840, 3840, "XP Bar X %d px");
-                        DrawPositionSlider("##phXPBarOffY", settings->phXPBarOffsetY, -2160, 2160, "XP Bar Y %d px");
-                        DrawPositionSlider("##phXPAnnotationOffsetX", settings->phXPAnnotationOffsetX, -3840, 3840, "XP Annotation X %d px");
-                        DrawPositionSlider("##phXPAnnotationOffsetY", settings->phXPAnnotationOffsetY, -2160, 2160, "XP Annotation Y %d px");
-                        ImGui::Checkbox("Level Ribbon##phLevelRibbon", &settings->phLevelRibbon);
-                        if (settings->phLevelRibbon) {
-                            ImGui::SameLine();
-                            ImVec4 rc = ColorUtils::ArgbToVec4(settings->phLevelRibbonColor);
-                            if (ImGui::ColorEdit4("##phLevelRibbonColor", reinterpret_cast<float*>(&rc), kPHArgb))
-                                settings->phLevelRibbonColor = ColorUtils::Vec4ToArgb(rc);
-                        }
-                    }
+                SettingsWidgets::CheckboxGrid(portraitItems, IM_ARRAYSIZE(portraitItems));
+
+                ImGui::TextDisabled("Bars");
+                const SettingsWidgets::CheckItem barItems[] = {
+                    { "Health##phHP", &settings->phShowHealth },
+                    { "Magicka##phMP", &settings->phShowMagicka },
+                    { "Stamina##phSP", &settings->phShowStamina },
+                };
+                SettingsWidgets::CheckboxGrid(barItems, IM_ARRAYSIZE(barItems));
+
+                ImGui::TextDisabled("On Bars");
+                const SettingsWidgets::CheckItem onBarItems[] = {
+                    { "Bar Icons##phBarIcons", &settings->phShowBarIcons,
+                      "Show a health/magicka/stamina icon left of each bar.\nWith the Portrait on, raise Column Spacing to make room." },
+                    { "Bar Text##phBarText", &settings->phShowBarText },
+                    { "Effect Badges##phFxBadges", &settings->phShowEffectBadges,
+                      "One badge per source changing the bar's max: gear, potions, blessings, diseases, needs.\nThe same source twice shows once with a count." },
+                    { "Regen Pip##phRegenPip", &settings->phShowRegenPip },
+                    { "Stat Bonus##phShowFortify", &settings->phShowFortify },
+                };
+                SettingsWidgets::CheckboxGrid(onBarItems, IM_ARRAYSIZE(onBarItems));
+
+                ImGui::TextDisabled("XP");
+                const SettingsWidgets::CheckItem xpItems[] = {
+                    { "Level Ribbon##phLevelRibbon", &settings->phLevelRibbon, "Level number at the end of the XP bar." },
+                    { "XP Bar##phXPAsBar", &settings->phXPAsBar },
+                    { "XP Ring##phXP", &settings->phShowXP,
+                      "XP ring and percent badge on the portrait.\nShows as a bar when the Portrait is hidden." },
+                };
+                SettingsWidgets::CheckboxGrid(xpItems, IM_ARRAYSIZE(xpItems));
                 }
 
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::Spacing();
-                if (settings->phShowBarText || settings->phShowBarIcons) {
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    {
-                        char offLabel[48];
-                        snprintf(offLabel, sizeof(offLabel), "Bar Text Y Offset %.1f px", settings->phBarTextOffsetY * 0.1f);
-                        ImGui::SliderInt("##phBarTextOffsetY", &settings->phBarTextOffsetY, -100, 100, offLabel);
-                    }
-                }
-                if (ImGui::SmallButton("Reset Bar Positions##phResetOffsets")) {
-                    settings->phHpOffsetX = settings->phHpOffsetY = 0;
-                    settings->phMpOffsetX = settings->phMpOffsetY = 0;
-                    settings->phSpOffsetX = settings->phSpOffsetY = 0;
-                    settings->phXPBarOffsetX = settings->phXPBarOffsetY = 0;
-                }
-                if ((showAnnotations || xpAsBar) && ImGui::SmallButton("Reset Annotation Positions##phResetAnnotationOffsets")) {
-                    settings->phHpAnnotationOffsetX = settings->phHpAnnotationOffsetY = 0;
-                    settings->phMpAnnotationOffsetX = settings->phMpAnnotationOffsetY = 0;
-                    settings->phSpAnnotationOffsetX = settings->phSpAnnotationOffsetY = 0;
-                    settings->phXPAnnotationOffsetX = settings->phXPAnnotationOffsetY = 0;
-                }
-
-                if (showAnnotations) {
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    ImGui::TextDisabled("Text & Readouts");
-                    ImGui::Spacing();
-                }
-                if (settings->phShowRegenPip) {
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    int regenFontScaleInt = static_cast<int>(settings->phRegenFontScale * 100);
-                    if (ImGui::SliderInt("##phRegenFontScale", &regenFontScaleInt, 50, 200, "Regen Font Scale %d%%"))
-                        settings->phRegenFontScale = static_cast<float>(regenFontScaleInt) / 100.0f;
-                }
-                if (settings->phShowFortify) {
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    int fortifyFontScaleInt = static_cast<int>(settings->phFortifyFontScale * 100);
-                    if (ImGui::SliderInt("##phFortifyFontScale", &fortifyFontScaleInt, 50, 200, "Stat Bonus Font Scale %d%%"))
-                        settings->phFortifyFontScale = static_cast<float>(fortifyFontScaleInt) / 100.0f;
-                    ImGui::Checkbox("Fortify on Right##phFortifyRight", &settings->phFortifyRight);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Draw the Fortify bonus at the bar's right edge instead of to the left.\nWith Scale Bar Width to Stat, each number follows its own bar's edge.");
-                }
-                if (settings->phShowRegenPip) {
-                    ImGui::Checkbox("Tint Regen Pip##phTintRegenPip", &settings->phTintRegenPip);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Green when an effect raises regen, red when one slows it. Red wins.");
-                }
-                ImGui::Checkbox("Show Effect Badges##phFxBadges", &settings->phShowEffectBadges);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("One badge per source changing the bar's max: gear, potions, blessings, diseases, needs.\nThe same source twice shows once with a count.");
-                if (settings->phShowEffectBadges) {
-                    ImGui::Indent(20.0f);
-                    static const char* phFxStyleItems[] = { "Off", "Classic", "Plain", "Glass", "Steel", "Gem" };
-                    static_assert(std::size(phFxStyleItems) == HUDDraw::BadgePreset_Count);
-                    SettingsWidgets::SegmentedPicker("Badge Style##phFxStyle", &settings->phEffectBadgeStyle, phFxStyleItems, HUDDraw::BadgePreset_Count);
-                    static const char* phFxPlaceItems[] = { "Beside Stat Bonus", "Inside Bar End" };
-                    SettingsWidgets::SegmentedPicker("Badge Placement##phFxPlace", &settings->phEffectBadgePlace, phFxPlaceItems, 2);
-                    ImGui::SliderInt("##phFxSize", &settings->phEffectBadgeSize, 60, 200, "Badge Size %d%%");
-                    ImGui::SliderInt("##phFxMax", &settings->phEffectBadgeMax, 1, 8, "Max Badges %d");
-                    ImGui::Checkbox("Hide Bar Effects in Active Effects##phFxHideList", &settings->phEffectBadgeHideInList);
-                    ImGui::Unindent(20.0f);
-                }
-
-                if (settings->phShowBarText) {
-                    {
-                        ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarTextColor);
-                        if (ImGui::ColorEdit4("Bar Text##phBarTextCol", reinterpret_cast<float*>(&c), kPHArgb))
-                            settings->phBarTextColor = ColorUtils::Vec4ToArgb(c);
-                    }
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    {
-                        int barTextScaleInt = static_cast<int>(settings->phBarTextFontScale * 100);
-                        if (ImGui::SliderInt("##phBarTextScale", &barTextScaleInt, 50, 200, "Bar Text Font Scale %d%%"))
-                            settings->phBarTextFontScale = static_cast<float>(barTextScaleInt) / 100.0f;
-                    }
-                }
-
-                if (!settings->phBarStyleEnabled) {
-                    static const char* visualStyles[]   = { "Flat", "Gradient", "Glass", "Segmented" };
-                    static const char* rightEndStyles[] = { "Normal", "Slant Forward", "Slant Back", "Arrow", "Diamond" };
-                    static const char* leftEndStyles[]  = { "Normal", "Slant Forward", "Slant Back", "Arrow", "Diamond" };
-
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    ImGui::Spacing();
-                    ImGui::Text("Build Your Own Bar");
-                    ImGui::Spacing();
-
-                    SettingsWidgets::SegmentedPicker("Fill Style##phVisualStyle", &settings->phBarVisualStyle, visualStyles, 4);
-                    if (settings->phBarVisualStyle == 3) {
-                        ImGui::SliderInt("Points per Segment##phBarSegPts", &settings->phBarSegmentPoints, 25, 500);
-                        if (ImGui::IsItemHovered())
-                            ImGui::SetTooltip("Stat points per segment cell; segment count = max stat / this value");
-                        ImGui::SliderInt("Segment Gap##phBarSegGap", &settings->phBarSegmentGap, 0, 10);
-                    }
-                    ImGui::SliderFloat("Radius##phBars", &settings->phBarCornerRadius, 0.0f, 15.0f, "%.1f");
-
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Depth & Light");
-                    ImGui::Checkbox("Track##phBars", &settings->phBarTrack);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Depth##phBars", &settings->phBarDepthShading);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Edge Light##phBars", &settings->phBarEdgeLight);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Tip##phBars", &settings->phBarTip);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Glow Effect##phBars", &settings->phBarGlow);
-
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Borders");
-                    ImGui::SliderInt("Outer Width##phBarOB", &settings->phBarOuterBorderWidth, 0, 6);
-                    {
-                        ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarOuterBorderColor);
-                        if (ImGui::ColorEdit4("Outer Color##phBarOBC", reinterpret_cast<float*>(&c), kPHArgb))
-                            settings->phBarOuterBorderColor = ColorUtils::Vec4ToArgb(c);
-                    }
-                    ImGui::SliderInt("Inner Width##phBarIB", &settings->phBarInnerBorderWidth, 0, 6);
-                    {
-                        ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarInnerBorderColor);
-                        if (ImGui::ColorEdit4("Inner Color##phBarIBC", reinterpret_cast<float*>(&c), kPHArgb))
-                            settings->phBarInnerBorderColor = ColorUtils::Vec4ToArgb(c);
-                    }
-
-                    SettingsWidgets::SegmentedPicker("Right End##phBars", &settings->phBarEndStyle, rightEndStyles, 5);
-                    SettingsWidgets::SegmentedPicker("Left End##phBars", &settings->phBarEndStyleLeft, leftEndStyles, 5);
-
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Motion");
-                    ImGui::Checkbox("Smooth Drain##phBars", &settings->phBarSmoothDrain);
-                }
-
-            }
-
-            if (ImGui::CollapsingHeader("Portrait##PHPortrait")) {
-                ImGui::TextDisabled("Frame");
-                ImGui::Spacing();
-
-                ImGui::Checkbox("Portrait Frame##phFrameEnable", &settings->phPortraitFrameEnabled);
-                if (settings->phPortraitFrameEnabled) {
-                    ImGui::SameLine();
-                    ImGuiRenderer::RenderBackgroundPicker("PHFramePicker", settings->phPortraitFrameIndex, BackgroundManager::Type::PortraitFrame);
-                    ImGui::SameLine();
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    int frameScaleInt = static_cast<int>(settings->phPortraitFrameScale * 100);
-                    if (ImGui::SliderInt("##phFrameScale", &frameScaleInt, 50, 200, "Frame Scale %d%%"))
-                        settings->phPortraitFrameScale = static_cast<float>(frameScaleInt) / 100.0f;
-                    DrawPositionSlider("##phFrameOffsetX", settings->phPortraitFrameOffsetX, -500, 500, "Frame X %d px");
-                    DrawPositionSlider("##phFrameOffsetY", settings->phPortraitFrameOffsetY, -500, 500, "Frame Y %d px");
-                }
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Content / Shape");
-                ImGui::Spacing();
+            if (PartHeader part{"Portrait", "PHPortrait", settings->phShowPortrait}; part.open) {
 
                 enum class PortraitStyle { Auto, Custom, Emblem, Live };
                 const bool lpAvailable = LivePortraitsBridge::Available();
@@ -648,6 +401,8 @@ namespace ImGuiRenderer::SettingsUI {
                 DrawPositionSlider("##phPortraitOffsetX", settings->phPortraitOffsetX, -3840, 3840, "Portrait X %d px");
                 DrawPositionSlider("##phPortraitOffsetY", settings->phPortraitOffsetY, -2160, 2160, "Portrait Y %d px");
                 ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##phColSpacing", &settings->phPortraitColumnSpacing, 0, 120, "Column Spacing %d px");
+                ImGui::SetNextItemWidth(-FLT_MIN);
                 ImGui::SliderInt("##phBorderW", &settings->phPortraitBorderWidth, 0, 10, "Border / XP Ring Width %d");
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Thickness of the portrait border. When XP is shown, this same\nborder becomes the XP progress ring around the portrait.");
@@ -666,25 +421,235 @@ namespace ImGuiRenderer::SettingsUI {
 
                 ImGui::Spacing();
                 ImGui::Separator();
-                ImGui::TextDisabled("Layout");
+                ImGui::TextDisabled("Frame");
                 ImGui::Spacing();
+                ImGui::Checkbox("Portrait Frame##phFrameEnable", &settings->phPortraitFrameEnabled);
+                if (settings->phPortraitFrameEnabled) {
+                    ImGui::SameLine();
+                    ImGuiRenderer::RenderBackgroundPicker("PHFramePicker", settings->phPortraitFrameIndex, BackgroundManager::Type::PortraitFrame);
+                    ImGui::SameLine();
 
                 ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##phColSpacing", &settings->phPortraitColumnSpacing, 0, 120, "Column Spacing %d px");
+                    int frameScaleInt = static_cast<int>(settings->phPortraitFrameScale * 100);
+                    if (ImGui::SliderInt("##phFrameScale", &frameScaleInt, 50, 200, "Frame Scale %d%%"))
+                        settings->phPortraitFrameScale = static_cast<float>(frameScaleInt) / 100.0f;
+                    DrawPositionSlider("##phFrameOffsetX", settings->phPortraitFrameOffsetX, -500, 500, "Frame X %d px");
+                    DrawPositionSlider("##phFrameOffsetY", settings->phPortraitFrameOffsetY, -500, 500, "Frame Y %d px");
+                }
+            }
 
-                if (ImGui::CollapsingHeader("Badges##PHBadges")) {
-                    ImGui::Indent(20);
+            if (PartHeader part{"Halo", "PHHalo", settings->phHaloEnable}; part.open) {
+                ImGui::SliderInt("Health Share##phHaloHealthShare", &settings->phHaloHealthShare, 50, 90, "%d%%");
+                ImGui::SliderInt("Thickness##phHaloThickness", &settings->phHaloThickness, 0, 12,
+                                 settings->phHaloThickness == 0 ? "Auto" : "%d px");
+                ImGui::SliderInt("Segment Gap##phHaloGap", &settings->phHaloGap, 0, 10, "%d deg");
+                ImGui::SliderInt("Ring Offset##phHaloOffset", &settings->phHaloOffset, 0, 12, "%d px");
+            }
+
+            bool overrideStyle = settings->phHealthBarStyleIndex > 0 ||
+                                 settings->phMagickaBarStyleIndex > 0 ||
+                                 settings->phStaminaBarStyleIndex > 0;
+            if (PartHeader part{"Bars", "PHBars", showAnyBar}; part.open) {
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##phBarW", &settings->phBarWidth, 60, 600, "Bar Width %d");
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::SliderInt("##phBarSpacing", &settings->phBarSpacing, -12, 20, "Bar Spacing %d px");
+                ImGui::Checkbox("Scale Bar Width to Stat##phScaledW", &settings->phScaledBarWidth);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("Bar width scales with each stat's max value.\nThe largest stat gets the full Bar Width; others shrink proportionally.\nMinimum width is 170px, capped by Bar Width, so text and regen pip stay readable.");
+
+                auto DrawIndividualWidth = [&](const char* label, const char* id, std::int32_t& width) {
+                    ImGui::BeginDisabled(settings->phScaledBarWidth);
+                    int displayWidth = width > 0 ? std::clamp(width, 100, 600) : 99;
+                    char format[64];
+                    snprintf(format, sizeof(format), width == 0 ? "%s Shared" : "%s %%d px", label);
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt(id, &displayWidth, 99, 600, format))
+                        width = displayWidth <= 99 ? 0 : std::clamp(displayWidth, 100, 600);
+                    ImGui::EndDisabled();
+                };
+                struct BarRow {
+                    const char* name; bool shown;
+                    const char* pickerId; std::int32_t& styleIndex;
+                    const char* widthLabel; const char* widthId; std::int32_t& width;
+                    const char* heightId; const char* heightFormat; std::int32_t& height;
+                    const char* colorId; std::int32_t& color;
+                    const char* xId; std::int32_t& offsetX; const char* yId; std::int32_t& offsetY;
+                };
+                BarRow rows[] = {
+                    { "Health", settings->phShowHealth, "PHHealthBarStylePicker", settings->phHealthBarStyleIndex,
+                      "Health Width", "##phHealthBarWidth", settings->phHealthBarWidth,
+                      "##phBarH", "Health Bar Height %d", settings->phBarHeight, "##phHCol", settings->phHealthColor,
+                      "##phHpOffX", settings->phHpOffsetX, "##phHpOffY", settings->phHpOffsetY },
+                    { "Magicka", settings->phShowMagicka, "PHMagickaBarStylePicker", settings->phMagickaBarStyleIndex,
+                      "Magicka Width", "##phMagickaBarWidth", settings->phMagickaBarWidth,
+                      "##phBarHMp", "Magicka Bar Height %d", settings->phMagickaBarHeight, "##phMCol", settings->phMagickaColor,
+                      "##phMpOffX", settings->phMpOffsetX, "##phMpOffY", settings->phMpOffsetY },
+                    { "Stamina", settings->phShowStamina, "PHStaminaBarStylePicker", settings->phStaminaBarStyleIndex,
+                      "Stamina Width", "##phStaminaBarWidth", settings->phStaminaBarWidth,
+                      "##phBarHSp", "Stamina Bar Height %d", settings->phStaminaBarHeight, "##phSCol", settings->phStaminaColor,
+                      "##phSpOffX", settings->phSpOffsetX, "##phSpOffY", settings->phSpOffsetY },
+                };
+                for (auto& row : rows) {
+                    if (!row.shown) continue;
                     ImGui::Spacing();
+                    ImGui::Separator();
+                    ImGui::TextDisabled("%s", row.name);
+                    ImGui::Spacing();
+                    if (settings->phBarStyleEnabled && overrideStyle) {
+                        int selection = row.styleIndex > 0 ? row.styleIndex : std::max(1, settings->phBarStyleIndex);
+                        const int previous = selection;
+                        ImGuiRenderer::RenderBackgroundPicker(row.pickerId, selection, BackgroundManager::Type::BarStyle);
+                        if (selection != previous) row.styleIndex = selection;
+                    }
+                    DrawIndividualWidth(row.widthLabel, row.widthId, row.width);
+                    ImVec4 c = ColorUtils::ArgbToVec4(row.color);
+                    ImGui::SetNextItemWidth(-40.0f);
+                    ImGui::SliderInt(row.heightId, &row.height, 4, 600, row.heightFormat);
+                    ImGui::SameLine();
+                    if (ImGui::ColorEdit4(row.colorId, reinterpret_cast<float*>(&c), kPHArgb))
+                        row.color = ColorUtils::Vec4ToArgb(c);
+                    DrawPositionSlider(row.xId, row.offsetX, -3840, 3840, "Bar X %d px");
+                    DrawPositionSlider(row.yId, row.offsetY, -2160, 2160, "Bar Y %d px");
+                }
+
+                ImGui::Spacing();
+                if (ImGui::SmallButton("Reset Bar Positions##phResetOffsets")) {
+                    settings->phHpOffsetX = settings->phHpOffsetY = 0;
+                    settings->phMpOffsetX = settings->phMpOffsetY = 0;
+                    settings->phSpOffsetX = settings->phSpOffsetY = 0;
+                    settings->phXPBarOffsetX = settings->phXPBarOffsetY = 0;
+                }
+            }
+
+            if (PartHeader part{"Bar Look", "PHBarLook", showAnyBar}; part.open) {
+                ImGui::Checkbox("Custom Bar Style##phBarStyleEnable", &settings->phBarStyleEnabled);
+                if (settings->phBarStyleEnabled) {
+                    ImGui::SameLine();
+                    ImGuiRenderer::RenderBackgroundPicker("PHBarStylePicker", settings->phBarStyleIndex, BackgroundManager::Type::BarStyle);
+                    ImGui::Indent(20);
+                    if (ImGui::Checkbox("Override##phIndividualBarStyles", &overrideStyle)) {
+                        const int selection = overrideStyle ? std::max(1, settings->phBarStyleIndex) : 0;
+                        settings->phHealthBarStyleIndex = selection;
+                        settings->phMagickaBarStyleIndex = selection;
+                        settings->phStaminaBarStyleIndex = selection;
+                    }
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Pick a style per bar, the pickers show in the Bars header.");
+                    ImGui::Unindent(20);
+                }
+
+                if (!settings->phBarStyleEnabled) {
+                    static const char* visualStyles[]   = { "Flat", "Gradient", "Glass", "Segmented" };
+                    static const char* rightEndStyles[] = { "Normal", "Slant Forward", "Slant Back", "Arrow", "Diamond" };
+                    static const char* leftEndStyles[]  = { "Normal", "Slant Forward", "Slant Back", "Arrow", "Diamond" };
+                    ImGui::Spacing();
+                    ImGui::Text("Build Your Own Bar");
+                    ImGui::Spacing();
+
+                    SettingsWidgets::SegmentedPicker("Fill Style##phVisualStyle", &settings->phBarVisualStyle, visualStyles, 4);
+                    if (settings->phBarVisualStyle == 3) {
+                        ImGui::SliderInt("Points per Segment##phBarSegPts", &settings->phBarSegmentPoints, 25, 500);
+                        if (ImGui::IsItemHovered())
+                            ImGui::SetTooltip("Stat points per segment cell; segment count = max stat / this value");
+                        ImGui::SliderInt("Segment Gap##phBarSegGap", &settings->phBarSegmentGap, 0, 10);
+                    }
+                    ImGui::SliderFloat("Radius##phBars", &settings->phBarCornerRadius, 0.0f, 15.0f, "%.1f");
+
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("Depth & Light");
+                    ImGui::Checkbox("Track##phBars", &settings->phBarTrack);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Depth##phBars", &settings->phBarDepthShading);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Edge Light##phBars", &settings->phBarEdgeLight);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Tip##phBars", &settings->phBarTip);
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Glow Effect##phBars", &settings->phBarGlow);
+
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("Borders");
+                    ImGui::SliderInt("Outer Width##phBarOB", &settings->phBarOuterBorderWidth, 0, 6);
+                    {
+                        ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarOuterBorderColor);
+                        if (ImGui::ColorEdit4("Outer Color##phBarOBC", reinterpret_cast<float*>(&c), kPHArgb))
+                            settings->phBarOuterBorderColor = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::SliderInt("Inner Width##phBarIB", &settings->phBarInnerBorderWidth, 0, 6);
+                    {
+                        ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarInnerBorderColor);
+                        if (ImGui::ColorEdit4("Inner Color##phBarIBC", reinterpret_cast<float*>(&c), kPHArgb))
+                            settings->phBarInnerBorderColor = ColorUtils::Vec4ToArgb(c);
+                    }
+
+                    SettingsWidgets::SegmentedPicker("Right End##phBars", &settings->phBarEndStyle, rightEndStyles, 5);
+                    SettingsWidgets::SegmentedPicker("Left End##phBars", &settings->phBarEndStyleLeft, leftEndStyles, 5);
+                }
+
+                ImGui::Spacing();
+                ImGui::TextDisabled("Motion");
+                if (!settings->phBarStyleEnabled) {
+                    ImGui::Checkbox("Smooth Drain##phBars", &settings->phBarSmoothDrain);
+                    ImGui::SameLine();
+                }
+                ImGui::Checkbox("Damage Ghost##phGhost", &settings->phDamageGhost);
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip("When you take damage, a pale segment lingers at the pre-hit HP value,\nthen drains down to the new value (vanilla-style hit feedback).");
+                ImGui::SameLine();
+                {
+                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarPulseColor);
+                    if (ImGui::ColorEdit4("Empty Flash##phBarPulseCol", reinterpret_cast<float*>(&c), kPHArgb))
+                        settings->phBarPulseColor = ColorUtils::Vec4ToArgb(c);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Warning flash color when Magicka/Stamina hits empty.\nAlpha = flash strength, 0 = disable the flash.");
+                }
+            }
+
+            const bool xpRingShown = settings->phShowXP && settings->phShowPortrait;
+            const char* xpTitle = xpRingShown && xpAsBar ? "XP Ring and Bar" : xpRingShown ? "XP Ring" : xpAsBar ? "XP Bar" : "XP";
+            if (PartHeader part{xpTitle, "PHXP", xpRingShown || xpAsBar}; part.open) {
+                ImVec4 c = ColorUtils::ArgbToVec4(settings->phXPColor);
+                if (ImGui::ColorEdit4("XP Color##phXCol", reinterpret_cast<float*>(&c), kPHArgb))
+                    settings->phXPColor = ColorUtils::Vec4ToArgb(c);
+                if (xpAsBar) {
+                    if (settings->phLevelRibbon) {
+                        ImGui::SameLine();
+                        ImVec4 rc = ColorUtils::ArgbToVec4(settings->phLevelRibbonColor);
+                        if (ImGui::ColorEdit4("Level Ribbon Color##phLevelRibbonColor", reinterpret_cast<float*>(&rc), kPHArgb))
+                            settings->phLevelRibbonColor = ColorUtils::Vec4ToArgb(rc);
+                    }
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phXPBarWidth", &settings->phXPBarWidth, 0, 1000, "XP Bar Width %d px");
+                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("0 = match the stat bar width");
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phBarHXP", &settings->phXPBarHeight, 4, 50, "XP Bar Height %d");
+                    DrawPositionSlider("##phXPBarOffX", settings->phXPBarOffsetX, -3840, 3840, "XP Bar X %d px");
+                    DrawPositionSlider("##phXPBarOffY", settings->phXPBarOffsetY, -2160, 2160, "XP Bar Y %d px");
+                }
+                if (xpRingShown) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phXPRingWidth", &settings->phPortraitBorderWidth, 0, 10, "Ring Width %d (also Border)");
+                    if (settings->phPortraitBorderWidth == 0)
+                        ImGui::TextDisabled("Ring hidden, raise Ring Width to show it.");
+                }
+            }
+
+            const bool showLevelBadge = settings->phLevelBadgeOnPortrait;
+            const bool showXPBadge = settings->phShowXP && settings->phShowPortrait;
+            if (PartHeader part{"Level and XP Badges", "PHBadges", showLevelBadge || showXPBadge}; part.open) {
                     {
                         ImVec4 c = ColorUtils::ArgbToVec4(settings->phBadgeBgColor);
                         if (ImGui::ColorEdit4("Background##phBadgeBg", reinterpret_cast<float*>(&c), kPHArgb))
                             settings->phBadgeBgColor = ColorUtils::Vec4ToArgb(c);
                     }
+                ImGui::SameLine();
                     {
                         ImVec4 c = ColorUtils::ArgbToVec4(settings->phBadgeFontColor);
                         if (ImGui::ColorEdit4("Text##phBadgeText", reinterpret_cast<float*>(&c), kPHArgb))
                             settings->phBadgeFontColor = ColorUtils::Vec4ToArgb(c);
                     }
+                ImGui::SameLine();
                     {
                         ImVec4 c = ColorUtils::ArgbToVec4(settings->phBadgeBorderColor);
                         if (ImGui::ColorEdit4("Border##phBadgeBorder", reinterpret_cast<float*>(&c), kPHArgb))
@@ -697,32 +662,104 @@ namespace ImGuiRenderer::SettingsUI {
                         settings->phBadgeRadius < 0.0f ? "Auto" : "%.1f px");
                     ImGui::SliderFloat("Padding X##phBadgePaddingX", &settings->phBadgePaddingX, 0.0f, 20.0f, "%.1f px");
                     ImGui::SliderFloat("Padding Y##phBadgePaddingY", &settings->phBadgePaddingY, 0.0f, 20.0f, "%.1f px");
+                if (showLevelBadge) {
                     ImGui::Spacing();
                     ImGui::TextDisabled("Level");
                     ImGui::SliderInt("Offset X##phLevelBadgeOffsetX", &settings->phLevelBadgeOffsetX, -100, 100, "%d px");
                     ImGui::SliderInt("Offset Y##phLevelBadgeOffsetY", &settings->phLevelBadgeOffsetY, -100, 100, "%d px");
+                }
+                if (showXPBadge) {
                     ImGui::Spacing();
                     ImGui::TextDisabled("XP");
                     ImGui::SliderInt("Offset X##phXPBadgeOffsetX", &settings->phXPBadgeOffsetX, -100, 100, "%d px");
                     ImGui::SliderInt("Offset Y##phXPBadgeOffsetY", &settings->phXPBadgeOffsetY, -100, 100, "%d px");
-                    ImGui::Unindent(20);
                 }
+            }
 
-                if (settings->phShowName) {
-                    ImGui::Spacing();
-                    ImGui::Separator();
-                    ImGui::TextDisabled("Name");
-                    ImGui::Spacing();
-                    {
+            if (PartHeader part{"Name", "PHName", settings->phShowName}; part.open) {
                         ImVec4 c = ColorUtils::ArgbToVec4(settings->phNameColor);
                         if (ImGui::ColorEdit4("Name##phNameCol", reinterpret_cast<float*>(&c), kPHArgb))
                             settings->phNameColor = ColorUtils::Vec4ToArgb(c);
-                    }
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     int nameScaleInt = static_cast<int>(settings->phNameFontScale * 100);
                     if (ImGui::SliderInt("##phNameScale", &nameScaleInt, 50, 200, "Name Font Scale %d%%"))
                         settings->phNameFontScale = static_cast<float>(nameScaleInt) / 100.0f;
                 }
+
+            if (PartHeader part{"Text and Readouts", "PHText", showAnnotations || settings->phShowBarIcons}; part.open) {
+                if (settings->phShowBarText) {
+                    ImVec4 c = ColorUtils::ArgbToVec4(settings->phBarTextColor);
+                    if (ImGui::ColorEdit4("Bar Text##phBarTextCol", reinterpret_cast<float*>(&c), kPHArgb))
+                        settings->phBarTextColor = ColorUtils::Vec4ToArgb(c);
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    int barTextScaleInt = static_cast<int>(settings->phBarTextFontScale * 100);
+                    if (ImGui::SliderInt("##phBarTextScale", &barTextScaleInt, 50, 200, "Bar Text Font Scale %d%%"))
+                        settings->phBarTextFontScale = static_cast<float>(barTextScaleInt) / 100.0f;
+                }
+                if (settings->phShowBarText || settings->phShowBarIcons) {
+                    char offLabel[48];
+                    snprintf(offLabel, sizeof(offLabel), "Bar Text Y Offset %.1f px", settings->phBarTextOffsetY * 0.1f);
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phBarTextOffsetY", &settings->phBarTextOffsetY, -100, 100, offLabel);
+                }
+                if (settings->phShowRegenPip) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    int regenFontScaleInt = static_cast<int>(settings->phRegenFontScale * 100);
+                    if (ImGui::SliderInt("##phRegenFontScale", &regenFontScaleInt, 50, 200, "Regen Font Scale %d%%"))
+                        settings->phRegenFontScale = static_cast<float>(regenFontScaleInt) / 100.0f;
+                    ImGui::Checkbox("Tint Regen Pip##phTintRegenPip", &settings->phTintRegenPip);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Green when an effect raises regen, red when one slows it. Red wins.");
+                }
+                if (settings->phShowFortify) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    int fortifyFontScaleInt = static_cast<int>(settings->phFortifyFontScale * 100);
+                    if (ImGui::SliderInt("##phFortifyFontScale", &fortifyFontScaleInt, 50, 200, "Stat Bonus Font Scale %d%%"))
+                        settings->phFortifyFontScale = static_cast<float>(fortifyFontScaleInt) / 100.0f;
+                    ImGui::Checkbox("Fortify on Right##phFortifyRight", &settings->phFortifyRight);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Draw the Fortify bonus at the bar's right edge instead of to the left.\nWith Scale Bar Width to Stat, each number follows its own bar's edge.");
+                }
+
+                if (showAnnotations || xpAsBar) {
+                    ImGui::Spacing();
+                    ImGui::Separator();
+                    ImGui::TextDisabled("Annotation Positions");
+                    ImGui::Spacing();
+                    if (showAnnotations && settings->phShowHealth) {
+                        DrawPositionSlider("##phHpAnnotationOffsetX", settings->phHpAnnotationOffsetX, -3840, 3840, "Health X %d px");
+                        DrawPositionSlider("##phHpAnnotationOffsetY", settings->phHpAnnotationOffsetY, -2160, 2160, "Health Y %d px");
+                    }
+                    if (showAnnotations && settings->phShowMagicka) {
+                        DrawPositionSlider("##phMpAnnotationOffsetX", settings->phMpAnnotationOffsetX, -3840, 3840, "Magicka X %d px");
+                        DrawPositionSlider("##phMpAnnotationOffsetY", settings->phMpAnnotationOffsetY, -2160, 2160, "Magicka Y %d px");
+                    }
+                    if (showAnnotations && settings->phShowStamina) {
+                        DrawPositionSlider("##phSpAnnotationOffsetX", settings->phSpAnnotationOffsetX, -3840, 3840, "Stamina X %d px");
+                        DrawPositionSlider("##phSpAnnotationOffsetY", settings->phSpAnnotationOffsetY, -2160, 2160, "Stamina Y %d px");
+                    }
+                    if (xpAsBar) {
+                        DrawPositionSlider("##phXPAnnotationOffsetX", settings->phXPAnnotationOffsetX, -3840, 3840, "XP X %d px");
+                        DrawPositionSlider("##phXPAnnotationOffsetY", settings->phXPAnnotationOffsetY, -2160, 2160, "XP Y %d px");
+                    }
+                    if (ImGui::SmallButton("Reset Annotation Positions##phResetAnnotationOffsets")) {
+                        settings->phHpAnnotationOffsetX = settings->phHpAnnotationOffsetY = 0;
+                        settings->phMpAnnotationOffsetX = settings->phMpAnnotationOffsetY = 0;
+                        settings->phSpAnnotationOffsetX = settings->phSpAnnotationOffsetY = 0;
+                        settings->phXPAnnotationOffsetX = settings->phXPAnnotationOffsetY = 0;
+                    }
+                }
+            }
+
+            if (PartHeader part{"Effect Badges", "PHFxBadges", settings->phShowEffectBadges}; part.open) {
+                static const char* phFxStyleItems[] = { "Off", "Classic", "Plain", "Glass", "Steel", "Gem" };
+                static_assert(std::size(phFxStyleItems) == HUDDraw::BadgePreset_Count);
+                SettingsWidgets::SegmentedPicker("Badge Style##phFxStyle", &settings->phEffectBadgeStyle, phFxStyleItems, HUDDraw::BadgePreset_Count);
+                static const char* phFxPlaceItems[] = { "Beside Stat Bonus", "Inside Bar End" };
+                SettingsWidgets::SegmentedPicker("Badge Placement##phFxPlace", &settings->phEffectBadgePlace, phFxPlaceItems, 2);
+                ImGui::SliderInt("##phFxSize", &settings->phEffectBadgeSize, 60, 200, "Badge Size %d%%");
+                ImGui::SliderInt("##phFxMax", &settings->phEffectBadgeMax, 1, 8, "Max Badges %d");
+                ImGui::Checkbox("Hide Bar Effects in Active Effects##phFxHideList", &settings->phEffectBadgeHideInList);
             }
 
             ImGui::Unindent(10);
@@ -759,21 +796,42 @@ namespace ImGuiRenderer::SettingsUI {
 
                 ImGui::Spacing();
 
-                if (ImGui::CollapsingHeader("General##peSecContent")) {
-                    ImGui::Checkbox("Show Names##peNames",            &settings->peShowNames);
-                    ImGui::Checkbox("Show Slot Badge##peBadge",       &settings->peShowSlotBadge);
-                    ImGui::Checkbox("Show Ammo Count##peAmmo",        &settings->peShowAmmoCount);
-                    ImGui::Checkbox("Show Weapon Damage##peDmg",      &settings->peShowDamage);
-                    ImGui::Checkbox("Show Durability##peDura",        &settings->peShowDurability);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Show wear pips on weapons (requires EquipmentDurabilitySystem-NG).");
+                if (PartHeader part{"General", "PEGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##pePosX", &settings->pePosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
+                        PlayerHUDEquipment::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##pePosY", &settings->pePosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
+                        PlayerHUDEquipment::ForceReposition();
                 ImGui::Spacing();
+                    ImGui::TextDisabled("Slot");
+                    const SettingsWidgets::CheckItem slotItems[] = {
+                        { "Aura##peShowAura", &settings->peShowAura },
+                        { "Names##peNames",   &settings->peShowNames },
+                    };
+                    SettingsWidgets::CheckboxGrid(slotItems, IM_ARRAYSIZE(slotItems));
+
+                    ImGui::TextDisabled("Readouts");
+                    const SettingsWidgets::CheckItem readoutItems[] = {
+                        { "Ammo Count##peAmmo",  &settings->peShowAmmoCount },
+                        { "Damage##peDmg",       &settings->peShowDamage },
+                        { "Durability##peDura",  &settings->peShowDurability,
+                          "Show wear pips on weapons (requires EquipmentDurabilitySystem-NG)." },
+                        { "Slot Badge##peBadge", &settings->peShowSlotBadge },
+                    };
+                    SettingsWidgets::CheckboxGrid(readoutItems, IM_ARRAYSIZE(readoutItems));
                     static const char* chargeStyleItems[] = { "Number Badge", "Vertical Bar", "Off" };
                     SettingsWidgets::SegmentedPicker("Enchant Charge Display##peChargeStyle", &settings->peChargeStyle, chargeStyleItems, 3);
+
+                    ImGui::TextDisabled("Effects");
+                    const SettingsWidgets::CheckItem effectItems[] = {
+                        { "Effect Badges##peFxBadges", &settings->peShowEffectBadges },
+                    };
+                    SettingsWidgets::CheckboxGrid(effectItems, IM_ARRAYSIZE(effectItems));
                     ImGui::Spacing();
                 }
 
-                if (ImGui::CollapsingHeader("Layout##peSecLayout", ImGuiTreeNodeFlags_DefaultOpen)) {
+                if (PartHeader part{"Layout", "PELayout", true}; part.open) {
                     const char* layoutItems[] = { "Row", "Column", "Grid", "Cluster", "Cross", "Stack" };
                     SettingsWidgets::SegmentedPicker("##peLayout", &settings->peLayout, layoutItems, 6);
                     if (settings->peLayout == 3) {
@@ -808,9 +866,7 @@ namespace ImGuiRenderer::SettingsUI {
                         }
                     }
                     ImGui::Spacing();
-                }
-
-                if (ImGui::CollapsingHeader("Size & Position##peSecSize")) {
+                    ImGui::TextDisabled("Size");
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##peIcon", &settings->peIconSize, 24, 128, "Icon Size %d");
                     if (settings->peLayout == 2) {
@@ -834,20 +890,14 @@ namespace ImGuiRenderer::SettingsUI {
                     ImGui::SliderInt("##peSlotOffsetX2", &settings->peSlotOffsetX2, -400, 400, "3rd Slot X %d px");
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##peSlotOffsetY2", &settings->peSlotOffsetY2, -400, 400, "3rd Slot Y %d px");
-
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Screen Position");
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    if (ImGui::SliderInt("##pePosX", &settings->pePosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
-                        PlayerHUDEquipment::ForceReposition();
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    if (ImGui::SliderInt("##pePosY", &settings->pePosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
-                        PlayerHUDEquipment::ForceReposition();
+                    if (ImGui::Button("Reset Nudges##peNudgeReset")) {
+                        settings->peSlotOffsetX1 = settings->peSlotOffsetY1 = 0;
+                        settings->peSlotOffsetX2 = settings->peSlotOffsetY2 = 0;
+                    }
                     ImGui::Spacing();
                 }
 
-                if (ImGui::CollapsingHeader("Slot Look##peSecSlot")) {
-                    ImGui::TextDisabled("Plate");
+                if (PartHeader part{"Slot Look", "PESlotLook", true}; part.open) {
                     {
                         static const char* plateItems[] = { "Off", "Color", "Image" };
                         int plate = settings->peUseIconBgTexture ? 2 : (settings->peIconBgEnabled ? 1 : 0);
@@ -912,32 +962,9 @@ namespace ImGuiRenderer::SettingsUI {
                     }
 
                     ImGui::Spacing();
-                    ImGui::TextDisabled("Aura");
-                    ImGui::Checkbox("Show Aura##peShowAura", &settings->peShowAura);
-                    ImGui::BeginDisabled(!settings->peShowAura);
-                    c = ColorUtils::ArgbToVec4(settings->peAuraPoisonColor);
-                    if (SettingsWidgets::ColorEdit4("Poison##peAuraPoison", reinterpret_cast<float*>(&c), kArgb))
-                        settings->peAuraPoisonColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    c = ColorUtils::ArgbToVec4(settings->peAuraFireColor);
-                    if (SettingsWidgets::ColorEdit4("Fire##peAuraFire", reinterpret_cast<float*>(&c), kArgb))
-                        settings->peAuraFireColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    c = ColorUtils::ArgbToVec4(settings->peAuraFrostColor);
-                    if (SettingsWidgets::ColorEdit4("Frost##peAuraFrost", reinterpret_cast<float*>(&c), kArgb))
-                        settings->peAuraFrostColor = ColorUtils::Vec4ToArgb(c);
-                    c = ColorUtils::ArgbToVec4(settings->peAuraShockColor);
-                    if (SettingsWidgets::ColorEdit4("Shock##peAuraShock", reinterpret_cast<float*>(&c), kArgb))
-                        settings->peAuraShockColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    c = ColorUtils::ArgbToVec4(settings->peAuraOtherColor);
-                    if (SettingsWidgets::ColorEdit4("Enchanted (Other)##peAuraOther", reinterpret_cast<float*>(&c), kArgb))
-                        settings->peAuraOtherColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::EndDisabled();
-                    ImGui::Spacing();
                 }
 
-                if (ImGui::CollapsingHeader("Icon##peSecIcon")) {
+                if (PartHeader part{"Icon", "PEIcon", true}; part.open) {
                     static const char* styleItems[] = { "Item Art", "PNG Icon Injector" };
                     if (SettingsWidgets::SegmentedPicker("Icon Source##peIconStyle", &settings->peIconStyle, styleItems, 2))
                         PlayerHUDEquipment::MarkSlotsDirty();
@@ -985,10 +1012,29 @@ namespace ImGuiRenderer::SettingsUI {
                     ImGui::Spacing();
                 }
 
-                if (ImGui::CollapsingHeader("Name##peSecName")) {
-                    if (!settings->peShowNames)
-                        ImGui::TextDisabled("Names are off, turn on Show Names in Content");
-                    ImGui::BeginDisabled(!settings->peShowNames);
+                if (PartHeader part{"Aura", "PEAura", settings->peShowAura}; part.open) {
+                    c = ColorUtils::ArgbToVec4(settings->peAuraPoisonColor);
+                    if (SettingsWidgets::ColorEdit4("Poison##peAuraPoison", reinterpret_cast<float*>(&c), kArgb))
+                        settings->peAuraPoisonColor = ColorUtils::Vec4ToArgb(c);
+                    ImGui::SameLine();
+                    c = ColorUtils::ArgbToVec4(settings->peAuraFireColor);
+                    if (SettingsWidgets::ColorEdit4("Fire##peAuraFire", reinterpret_cast<float*>(&c), kArgb))
+                        settings->peAuraFireColor = ColorUtils::Vec4ToArgb(c);
+                    ImGui::SameLine();
+                    c = ColorUtils::ArgbToVec4(settings->peAuraFrostColor);
+                    if (SettingsWidgets::ColorEdit4("Frost##peAuraFrost", reinterpret_cast<float*>(&c), kArgb))
+                        settings->peAuraFrostColor = ColorUtils::Vec4ToArgb(c);
+                    c = ColorUtils::ArgbToVec4(settings->peAuraShockColor);
+                    if (SettingsWidgets::ColorEdit4("Shock##peAuraShock", reinterpret_cast<float*>(&c), kArgb))
+                        settings->peAuraShockColor = ColorUtils::Vec4ToArgb(c);
+                    ImGui::SameLine();
+                    c = ColorUtils::ArgbToVec4(settings->peAuraOtherColor);
+                    if (SettingsWidgets::ColorEdit4("Enchanted (Other)##peAuraOther", reinterpret_cast<float*>(&c), kArgb))
+                        settings->peAuraOtherColor = ColorUtils::Vec4ToArgb(c);
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Name", "PEName", settings->peShowNames}; part.open) {
                     c = ColorUtils::ArgbToVec4(settings->peNameColor);
                     if (ImGui::ColorEdit4("Name##peNameCol", reinterpret_cast<float*>(&c), kArgb))
                         settings->peNameColor = ColorUtils::Vec4ToArgb(c);
@@ -1024,7 +1070,9 @@ namespace ImGuiRenderer::SettingsUI {
                         SettingsWidgets::SegmentedPicker("Strip##peStripStyle", &settings->peStripStyle,
                                                          HUDDraw::kStripStyleNames, HUDDraw::StripStyle_Count);
                         if (settings->peStripStyle > 0) {
-                            ImGui::SliderInt("Strip Width##peStripWidth", &settings->peStripWidth, 0, 400);
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            ImGui::SliderInt("##peStripWidth", &settings->peStripWidth, 0, 400,
+                                settings->peStripWidth == 0 ? "Strip Width: Fit Text" : "Strip Width %d px");
                             ImGui::SetItemTooltip("0 fits the text. Set a width to make every row the same length.");
                             c = ColorUtils::ArgbToVec4(settings->peStripTint);
                             if (ImGui::ColorEdit4("Strip Colour##peStripTint", reinterpret_cast<float*>(&c), kArgb))
@@ -1039,30 +1087,39 @@ namespace ImGuiRenderer::SettingsUI {
                         ImGui::SetNextItemWidth(-FLT_MIN);
                         ImGui::SliderInt("##peNameSideW", &settings->peNameSideWidth, 40, 240, "Side Name Width %d px");
                     }
-                    ImGui::EndDisabled();
                     ImGui::Spacing();
                 }
 
-                if (ImGui::CollapsingHeader("Badges##peSecBadges")) {
-                    ImGui::TextDisabled("Slot Badge");
+                const bool durabilityOn = settings->peShowDurability && PlayerHUDEquipment::DurabilityAvailable();
+                const bool anyReadout = settings->peShowSlotBadge || settings->peShowAmmoCount || settings->peShowDamage ||
+                                        durabilityOn || settings->peChargeStyle != 2;
+                if (PartHeader part{"Badges and Readouts", "PEReadouts", anyReadout}; part.open) {
+                    if (settings->peShowSlotBadge) {
                     static const char* badgeItems[] = { "Corner", "Top", "Bottom", "Left", "Right" };
                     static const int badgeValue[] = { 0, 1, 2, 4, 5 };
                     int badgePick = 0;
                     for (int i = 0; i < 5; ++i) if (badgeValue[i] == settings->peBadgeAnchor) badgePick = i;
                     if (settings->peBadgeAnchor == 3) badgePick = 3;
-                    if (SettingsWidgets::SegmentedPicker("Position##peBadgeAnchor", &badgePick, badgeItems, 5))
+                        if (SettingsWidgets::SegmentedPicker("Slot Badge Position##peBadgeAnchor", &badgePick, badgeItems, 5))
                         settings->peBadgeAnchor = badgeValue[badgePick];
+                    }
                     c = ColorUtils::ArgbToVec4(settings->peBadgeBgColor);
                     if (ImGui::ColorEdit4("Badge BG##peBadgeBg", reinterpret_cast<float*>(&c), kArgb))
                         settings->peBadgeBgColor = ColorUtils::Vec4ToArgb(c);
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderFloat("##peBadgeFontScale", &settings->peBadgeFontScale, 0.5f, 2.0f, "Badge Font Scale %.2f");
+                    if (settings->peShowSlotBadge) {
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##peBadgeOffsetX", &settings->peBadgeOffsetX, -20, 40, "Badge H Offset %d");
+                        ImGui::SliderInt("##peBadgeOffsetX", &settings->peBadgeOffsetX, -20, 40, "Slot Badge H Offset %d");
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##peBadgeOffsetY", &settings->peBadgeOffsetY, -20, 40, "Badge V Offset %d");
+                        ImGui::SliderInt("##peBadgeOffsetY", &settings->peBadgeOffsetY, -20, 40, "Slot Badge V Offset %d");
+                    }
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##peReadoutOffsetX", &settings->peReadoutOffsetX, -20, 40, "Readout H Inset %d");
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##peReadoutOffsetY", &settings->peReadoutOffsetY, -20, 40, "Readout V Inset %d");
 
-                    if (settings->peChargeStyle == 1 || settings->peShowDurability) {
+                    if (settings->peChargeStyle == 1 || durabilityOn) {
                         ImGui::Spacing();
                         ImGui::TextDisabled("Charge / Durability");
                 }
@@ -1074,7 +1131,7 @@ namespace ImGuiRenderer::SettingsUI {
                             if (ImGui::SliderInt("##peChargeBarHeight", &hpct, 5, 100, "Charge Bar Height %d%%"))
                                 settings->peChargeBarHeight = hpct / 100.0f;
                     }
-                    if (settings->peShowDurability) {
+                    if (durabilityOn) {
                         ImGui::SetNextItemWidth(-FLT_MIN);
                         int dpct = (int)(settings->peDurabilityScale * 100.0f + 0.5f);
                         if (ImGui::SliderInt("##peDuraScale", &dpct, 30, 200, "Durability Pip Scale %d%%"))
@@ -1082,10 +1139,9 @@ namespace ImGuiRenderer::SettingsUI {
                     }
 
                     ImGui::Spacing();
-                    ImGui::TextDisabled("Effect Badges");
-                    ImGui::Checkbox("Show Effect Badges##peFxBadges", &settings->peShowEffectBadges);
-                    if (settings->peShowEffectBadges) {
-                        ImGui::Indent(20.0f);
+                }
+
+                if (PartHeader part{"Effect Badges", "PEEffectBadges", settings->peShowEffectBadges}; part.open) {
                         static const char* styleItems[] = { "Off", "Classic", "Plain", "Glass", "Steel", "Gem" };
                         static_assert(std::size(styleItems) == HUDDraw::BadgePreset_Count);
                         SettingsWidgets::SegmentedPicker("Badge Style##peFxStyle", &settings->peEffectBadgeStyle, styleItems, HUDDraw::BadgePreset_Count);
@@ -1094,8 +1150,6 @@ namespace ImGuiRenderer::SettingsUI {
                         ImGui::SliderInt("##peFxSize", &settings->peEffectBadgeSize, 15, 50, "Badge Size %d%%");
                         ImGui::SliderInt("##peFxMax", &settings->peEffectBadgeMax, 1, 6, "Max Badges %d");
                         ImGui::Checkbox("Hide Equipment Effects in Active Effects##peFxHideList", &settings->peEffectBadgeHideInList);
-                        ImGui::Unindent(20.0f);
-                    }
                     ImGui::Spacing();
                 }
             }
@@ -1133,15 +1187,70 @@ namespace ImGuiRenderer::SettingsUI {
                         PlayerHUDResistancesPresets::ApplyPreset(*settings, static_cast<std::size_t>(presetIndex));
                 }
 
+                static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                ImVec4 c;
+                const bool prClassic   = settings->prStyle == 0;
+                const bool prQuickList = settings->prStyle == 1;
+                const bool prPennant   = settings->prStyle == 2;
+                const bool prRadial    = prClassic && settings->prLayout == 2;
+
                 ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Layout / Behavior");
+
+                if (PartHeader part{"General", "PRGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##prPosX", &settings->prPosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
+                        PlayerHUDResistances::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##prPosY", &settings->prPosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
+                        PlayerHUDResistances::ForceReposition();
                 ImGui::Spacing();
+                    ImGui::TextDisabled("Entries");
+                    const SettingsWidgets::CheckItem entryItems[] = {
+                        { "Move Speed##prShowSpeed", &settings->prShowSpeed,
+                          "Append a Move Speed entry (SpeedMult %, 100 = normal)\nto this strip, alongside Armor and the resists." },
+                    };
+                    SettingsWidgets::CheckboxGrid(entryItems, IM_ARRAYSIZE(entryItems));
+
+                    ImGui::TextDisabled("Readouts");
+                    if (prQuickList) {
+                        const SettingsWidgets::CheckItem readoutItems[] = {
+                            { "Names##prShowNames",  &settings->prShowNames },
+                            { "Values##prShowValue", &settings->prShowValue },
+                        };
+                        SettingsWidgets::CheckboxGrid(readoutItems, IM_ARRAYSIZE(readoutItems));
+                    } else {
+                        const SettingsWidgets::CheckItem readoutItems[] = {
+                            { "Values##prShowValue", &settings->prShowValue },
+                        };
+                        SettingsWidgets::CheckboxGrid(readoutItems, IM_ARRAYSIZE(readoutItems));
+                    }
+
+                    if (prClassic) {
+                        ImGui::TextDisabled("Look");
+                        static constexpr const char* kIconFillTip =
+                            "The icon itself becomes the meter: a faint ghost icon\nfills bottom-up with the resist value (like the Survival widget).\nWorks in all layouts.";
+                        if (prRadial) {
+                            const SettingsWidgets::CheckItem lookItems[] = {
+                                { "Background##prBgTint",         &settings->prBgTintEnabled },
+                                { "Icon Fill##prIconFill",        &settings->prIconFill, kIconFillTip },
+                                { "Value Rings##prRadialShowRing", &settings->prRadialShowRing },
+                            };
+                            SettingsWidgets::CheckboxGrid(lookItems, IM_ARRAYSIZE(lookItems));
+                        } else {
+                            const SettingsWidgets::CheckItem lookItems[] = {
+                                { "Background##prBgTint",  &settings->prBgTintEnabled },
+                                { "Icon Fill##prIconFill", &settings->prIconFill, kIconFillTip },
+                            };
+                            SettingsWidgets::CheckboxGrid(lookItems, IM_ARRAYSIZE(lookItems));
+                        }
+                    }
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Layout", "PRLayout", true}; part.open) {
 
                 const char* prStyleItems[] = { "Classic", "Quick List", "Pennant" };
                 SettingsWidgets::SegmentedPicker("Style##prStyle", &settings->prStyle, prStyleItems, 3);
-                const bool prClassic = settings->prStyle == 0;
-                const bool prPennant = settings->prStyle == 2;
                 if (prPennant) {
                     const char* prClothItems[] = { "Auto", "Down", "Up", "Left", "Right" };
                     SettingsWidgets::SegmentedPicker("Cloth Direction##prCloth", &settings->prClothDir, prClothItems, 5);
@@ -1151,206 +1260,192 @@ namespace ImGuiRenderer::SettingsUI {
                 int prShownLayout = prClassic ? settings->prLayout : (std::min)(static_cast<int>(settings->prLayout), 1);
                 if (SettingsWidgets::SegmentedPicker("Layout##prLayout", &prShownLayout, prLayoutItems, prClassic ? 3 : 2))
                     settings->prLayout = prShownLayout;
-                const bool prRadial = prClassic && settings->prLayout == 2;
 
                 const char* prAnchorItems[] = { "Top-Left", "Top-Right", "Bottom-Left", "Bottom-Right" };
                 const int prOldAnchor = settings->prAnchor;
                 if (SettingsWidgets::SegmentedPicker("Anchor##prAnchor", &settings->prAnchor, prAnchorItems, 4))
                     PlayerHUDResistances::KeepPlaceOnAnchorChange(prOldAnchor);
-                if (!prRadial)
-                    ImGui::SliderInt("Wrap After##prWrap", &settings->prWrapAfter, 0, 8, settings->prWrapAfter == 0 ? "Never" : "%d");
 
                 if (prRadial) {
-                    ImGui::SliderInt("Radius##prRadialRadius", &settings->prRadialRadius, 30, 200, "%d px");
-                    ImGui::SliderInt("Start Angle##prRadialStartAngle", &settings->prRadialStartAngle, -180, 180, "%d\xc2\xb0");
-                    ImGui::Checkbox("Value Rings##prRadialShowRing", &settings->prRadialShowRing);
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prRadialRadius", &settings->prRadialRadius, 30, 200, "Radius %d px");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prRadialStartAngle", &settings->prRadialStartAngle, -180, 180, "Start Angle %d\xc2\xb0");
+                    } else {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prWrap", &settings->prWrapAfter, 0, 8, settings->prWrapAfter == 0 ? "Wrap After: Never" : "Wrap After %d");
                 }
-
-                ImGui::Checkbox("Show Values##prShowValue", &settings->prShowValue);
-                if (!prPennant) ImGui::SameLine(0.0f, 16.0f);
-                if (prClassic)
-                ImGui::Checkbox("Icon Fill##prIconFill", &settings->prIconFill);
-                else if (!prPennant)
-                    ImGui::Checkbox("Show Names##prShowNames", &settings->prShowNames);
-                if (prClassic && ImGui::IsItemHovered())
-                    ImGui::SetTooltip("The icon itself becomes the meter: a faint ghost icon\nfills bottom-up with the resist value (like the Survival widget).\nWorks in all layouts.");
-                if (ImGui::SliderInt("Pos X##prPosX", &settings->prPosX, 0, static_cast<int>(displaySize.x)))
-                    PlayerHUDResistances::ForceReposition();
-                if (ImGui::SliderInt("Pos Y##prPosY", &settings->prPosY, 0, static_cast<int>(displaySize.y)))
-                    PlayerHUDResistances::ForceReposition();
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Appearance");
-                ImGui::Spacing();
-
-                if (ImGui::BeginTable("##PRAppearanceTable", 2, ImGuiTableFlags_SizingStretchProp)) {
-                    ImGui::TableSetupColumn("##PRColorCol", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-                    ImGui::TableSetupColumn("##PRSizeCol",  ImGuiTableColumnFlags_WidthStretch, 0.6f);
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(255, 255, 255, 12));
-                    ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Colors");
-                    ImGui::TableSetColumnIndex(1); ImGui::TextDisabled("Size / Style");
-
-                    ImGui::TableNextRow();
-
-                    ImGui::TableSetColumnIndex(0);
-                    {
-                        static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                        ImVec4 c;
-                        if (prClassic) {
-                        c = ColorUtils::ArgbToVec4(settings->prRibbonColor);
-                        if (ImGui::ColorEdit4("Ribbon##prRibbon", reinterpret_cast<float*>(&c), kArgb))
-                            settings->prRibbonColor = ColorUtils::Vec4ToArgb(c);
-                        {
-                            const char* bgStyles[] = { "Solid", "Fade" };
-                            SettingsWidgets::SegmentedPicker("Ribbon BG Style##prRibbonBgStyle", &settings->prRibbonBgStyle, bgStyles, IM_ARRAYSIZE(bgStyles));
-                            if (settings->prRibbonBgStyle == 1) {
-                                const char* fadeModes[] = { "Fade Right", "Fade Left", "Fade Down", "Fade Up",
-                                                            "Center Out", "Edge Origin", "Diagonal TL", "Diagonal BL" };
-                                ImGui::SetNextItemWidth(120.0f);
-                                ImGui::Combo("Fade Mode##prRibbonFadeMode", &settings->prRibbonFadeMode, fadeModes, IM_ARRAYSIZE(fadeModes));
-                                ImGui::SetNextItemWidth(120.0f);
-                                ImGui::SliderInt("Solid Anchor##prRibbonFadeAnchor", &settings->prRibbonFadeAnchor, 0, 60, "%d%%");
-                                ImGui::SetNextItemWidth(120.0f);
-                                ImGui::SliderInt("Fade Length##prRibbonFadeLength", &settings->prRibbonFadeLength, 10, 100, "%d%%");
-                                }
-                            }
-                        } else {
-                            c = ColorUtils::ArgbToVec4(settings->prDiscColor);
-                            if (ImGui::ColorEdit4("BG##prDisc", reinterpret_cast<float*>(&c), kArgb)) settings->prDiscColor = ColorUtils::Vec4ToArgb(c);
-                            c = ColorUtils::ArgbToVec4(settings->prDiscBorderColor);
-                            if (ImGui::ColorEdit4("Border##prDiscBorder", reinterpret_cast<float*>(&c), kArgb)) settings->prDiscBorderColor = ColorUtils::Vec4ToArgb(c);
-                            if (!prPennant) {
-                                c = ColorUtils::ArgbToVec4(settings->prStripColor);
-                                if (ImGui::ColorEdit4("Strip##prStrip", reinterpret_cast<float*>(&c), kArgb)) settings->prStripColor = ColorUtils::Vec4ToArgb(c);
-                            }
-                        }
-                        ImGui::Spacing();
-                        ImGui::TextDisabled("Resist Colors");
-                        c = ColorUtils::ArgbToVec4(settings->prArmorColor);     if (ImGui::ColorEdit4("Armor##prArmor",     reinterpret_cast<float*>(&c), kArgb)) settings->prArmorColor     = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prDmgResistColor); if (ImGui::ColorEdit4("Phys Res##prPhys",   reinterpret_cast<float*>(&c), kArgb)) settings->prDmgResistColor = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prFireColor);      if (ImGui::ColorEdit4("Fire##prFire",       reinterpret_cast<float*>(&c), kArgb)) settings->prFireColor      = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prFrostColor);     if (ImGui::ColorEdit4("Frost##prFrost",     reinterpret_cast<float*>(&c), kArgb)) settings->prFrostColor     = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prShockColor);     if (ImGui::ColorEdit4("Shock##prShock",     reinterpret_cast<float*>(&c), kArgb)) settings->prShockColor     = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prMagicColor);     if (ImGui::ColorEdit4("Magic##prMagic",     reinterpret_cast<float*>(&c), kArgb)) settings->prMagicColor     = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prPoisonColor);    if (ImGui::ColorEdit4("Poison##prPoison",   reinterpret_cast<float*>(&c), kArgb)) settings->prPoisonColor    = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->prDiseaseColor);   if (ImGui::ColorEdit4("Disease##prDisease", reinterpret_cast<float*>(&c), kArgb)) settings->prDiseaseColor   = ColorUtils::Vec4ToArgb(c);
-                        ImGui::Spacing();
-                        ImGui::TextDisabled("Movement");
-                        ImGui::Checkbox("Show Move Speed##prShowSpeed", &settings->prShowSpeed);
-                        if (ImGui::IsItemHovered())
-                            ImGui::SetTooltip("Append a Move Speed entry (SpeedMult %, 100 = normal)\nto this strip, alongside Armor and the resists.");
-                        if (settings->prShowSpeed) {
-                            c = ColorUtils::ArgbToVec4(settings->prSpeedColor); if (ImGui::ColorEdit4("Speed##prSpeed", reinterpret_cast<float*>(&c), kArgb)) settings->prSpeedColor = ColorUtils::Vec4ToArgb(c);
-                        }
-                    }
-
-                    ImGui::TableSetColumnIndex(1);
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##prIconSz", &settings->prIconSize, 12, 128, "Icon Size %d");
-                    ImGui::Spacing();
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    {
-                        float prFs = settings->prFontScale;
-                        if (ImGui::SliderFloat("##prFontScale", &prFs, 0.5f, 2.0f, "Font Scale %.2f"))
-                            settings->prFontScale = prFs;
-                    }
-                    ImGui::Spacing();
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##prSpacing", &settings->prSpacing, 0, 40, "Spacing %d px");
 
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Icon Depth");
-                    ImGui::Checkbox("Duotone##prIconDuo", &settings->prIconDuotone);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Shadow##prIconSh", &settings->prIconShadow);
-                    ImGui::Checkbox("Glow##prIconGlow", &settings->prIconGlow);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Gloss##prIconGloss", &settings->prIconGloss);
-                    ImGui::Checkbox("Outline##prIconOl", &settings->prIconOutline);
-                    if (settings->prIconOutline) {
-                        ImGui::SameLine();
-                        const float swatchW = ImGui::GetFrameHeight();
-                        float olSliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
-                        ImGui::SetNextItemWidth(olSliderW < 80.0f ? 80.0f : olSliderW);
-                        ImGui::SliderInt("##prIconOlW", &settings->prIconOutlineWidth, 1, 3, "Outline Width %d px");
-                        ImGui::SameLine();
-                        static constexpr ImGuiColorEditFlags kOlArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                        ImVec4 oc = ColorUtils::ArgbToVec4(settings->prIconOutlineColor);
-                        if (ImGui::ColorEdit4("##prIconOlC", reinterpret_cast<float*>(&oc), kOlArgb))
-                            settings->prIconOutlineColor = ColorUtils::Vec4ToArgb(oc);
-                    }
+                ImGui::Spacing();
+                }
 
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Text Depth");
-                    ImGui::Checkbox("Shadow##prTxtSh", &settings->prTextShadow);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Duotone##prTxtDuo", &settings->prTextDuotone);
-                    ImGui::SameLine();
-                    ImGui::Checkbox("Outline##prTxtOl", &settings->prTextOutline);
-                    if (settings->prTextOutline) {
-                        ImGui::SetNextItemWidth(-FLT_MIN);
-                        ImGui::SliderInt("##prTxtOlA", &settings->prTextOutlineOpacity, 0, 255, "Outline Opacity %d");
-                    }
+                if (prClassic && !prRadial) {
+                    if (PartHeader part{"Ribbon", "PRRibbon", true}; part.open) {
+                        c = ColorUtils::ArgbToVec4(settings->prRibbonColor);
+                        if (ImGui::ColorEdit4("Ribbon Color##prRibbon", reinterpret_cast<float*>(&c), kArgb))
+                            settings->prRibbonColor = ColorUtils::Vec4ToArgb(c);
+                            const char* bgStyles[] = { "Solid", "Fade" };
+                        SettingsWidgets::SegmentedPicker("Ribbon Style##prRibbonBgStyle", &settings->prRibbonBgStyle, bgStyles, IM_ARRAYSIZE(bgStyles));
+                            if (settings->prRibbonBgStyle == 1) {
+                                const char* fadeModes[] = { "Fade Right", "Fade Left", "Fade Down", "Fade Up",
+                                                            "Center Out", "Edge Origin", "Diagonal TL", "Diagonal BL" };
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            ImGui::Combo("##prRibbonFadeMode", &settings->prRibbonFadeMode, fadeModes, IM_ARRAYSIZE(fadeModes));
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            ImGui::SliderInt("##prRibbonFadeAnchor", &settings->prRibbonFadeAnchor, 0, 60, "Solid Anchor %d%%");
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            ImGui::SliderInt("##prRibbonFadeLength", &settings->prRibbonFadeLength, 10, 100, "Fade Length %d%%");
+                        }
+                        ImGui::Spacing();
+                                }
+                            }
 
-                    ImGui::Spacing();
-                    ImGui::TextDisabled("Background");
+                const bool bgShown = !prClassic || settings->prBgTintEnabled;
+                if (PartHeader part{"Background", "PRBackground", bgShown}; part.open) {
                     if (!prClassic) {
+                            c = ColorUtils::ArgbToVec4(settings->prDiscColor);
+                            if (ImGui::ColorEdit4("BG##prDisc", reinterpret_cast<float*>(&c), kArgb)) settings->prDiscColor = ColorUtils::Vec4ToArgb(c);
+                        ImGui::SameLine(0.0f, 16.0f);
+                            c = ColorUtils::ArgbToVec4(settings->prDiscBorderColor);
+                            if (ImGui::ColorEdit4("Border##prDiscBorder", reinterpret_cast<float*>(&c), kArgb)) settings->prDiscBorderColor = ColorUtils::Vec4ToArgb(c);
+                            if (!prPennant) {
+                            ImGui::SameLine(0.0f, 16.0f);
+                                c = ColorUtils::ArgbToVec4(settings->prStripColor);
+                                if (ImGui::ColorEdit4("Strip##prStrip", reinterpret_cast<float*>(&c), kArgb)) settings->prStripColor = ColorUtils::Vec4ToArgb(c);
+                            }
                         ImGui::SetNextItemWidth(-FLT_MIN);
                         ImGui::SliderInt("##prDiscBorderW", &settings->prDiscBorderWidth, 0, 6, "Border Width %d px");
                         if (!prPennant) {
                             ImGui::SetNextItemWidth(-FLT_MIN);
                             ImGui::SliderInt("##prDiscRadius", &settings->prDiscRadius, 0, 50, "Corner Radius %d%%");
                         }
-                    } else {
-                    ImGui::Checkbox("Enable Background##prBgTint", &settings->prBgTintEnabled);
-                    }
-                    if (prClassic && settings->prBgTintEnabled) {
+                    } else if (settings->prBgTintEnabled) {
                         const char* prBgStyleItems[] = { "Flat Tint", "Layered Chip" };
                         SettingsWidgets::SegmentedPicker("Background Style##prBgStyle", &settings->prBgStyle, prBgStyleItems, 2);
-                        ImGui::SetNextItemWidth(-FLT_MIN);
-                        ImGui::SliderInt("##prCornerRadius", &settings->prCornerRadius, 0, 12, "Corner Radius %d");
 
                         if (settings->prBgStyle == 0) {
-                            ImGui::TextDisabled("Flat Tint");
                             ImGui::SetNextItemWidth(-FLT_MIN);
                             ImGui::SliderInt("##prBgTintOpacity", &settings->prBgTintOpacity, 0, 255, "Tint Opacity %d");
                         } else {
-                            ImGui::TextDisabled("Layered Chip");
-                            static constexpr ImGuiColorEditFlags kChipArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                            ImVec4 cc;
-                            cc = ColorUtils::ArgbToVec4(settings->prChipTopColor);
-                            if (ImGui::ColorEdit4("Chip Top##prChipTop", reinterpret_cast<float*>(&cc), kChipArgb))
-                                settings->prChipTopColor = ColorUtils::Vec4ToArgb(cc);
+                            c = ColorUtils::ArgbToVec4(settings->prChipTopColor);
+                            if (ImGui::ColorEdit4("Chip Top##prChipTop", reinterpret_cast<float*>(&c), kArgb))
+                                settings->prChipTopColor = ColorUtils::Vec4ToArgb(c);
                             if (ImGui::IsItemHovered()) ImGui::SetTooltip("Gradient top color. Its alpha sets the whole chip fill opacity.");
-                            cc = ColorUtils::ArgbToVec4(settings->prChipBottomColor);
-                            if (ImGui::ColorEdit4("Chip Bottom##prChipBottom", reinterpret_cast<float*>(&cc), kChipArgb))
-                                settings->prChipBottomColor = ColorUtils::Vec4ToArgb(cc);
-                            cc = ColorUtils::ArgbToVec4(settings->prChipOuterBorderColor);
-                            if (ImGui::ColorEdit4("Outer Border##prChipOuterB", reinterpret_cast<float*>(&cc), kChipArgb))
-                                settings->prChipOuterBorderColor = ColorUtils::Vec4ToArgb(cc);
-                            cc = ColorUtils::ArgbToVec4(settings->prChipInnerBorderColor);
-                            if (ImGui::ColorEdit4("Inner Border##prChipInnerB", reinterpret_cast<float*>(&cc), kChipArgb))
-                                settings->prChipInnerBorderColor = ColorUtils::Vec4ToArgb(cc);
-                            ImGui::Checkbox("Drop Shadow##prChipShadow",   &settings->prChipShadow);
-                            ImGui::SameLine();
-                            ImGui::Checkbox("Top Highlight##prChipHl",     &settings->prChipHighlight);
-                            ImGui::Checkbox("Grain Texture##prChipGrain",  &settings->prChipGrain);
-                            if (ImGui::IsItemHovered())
-                                ImGui::SetTooltip("Grunge overlay on the chip fill (Frames\\ChipGrain.png).\nMakes the flat gradient read as a surface.");
+                            ImGui::SameLine(0.0f, 16.0f);
+                            c = ColorUtils::ArgbToVec4(settings->prChipBottomColor);
+                            if (ImGui::ColorEdit4("Chip Bottom##prChipBottom", reinterpret_cast<float*>(&c), kArgb))
+                                settings->prChipBottomColor = ColorUtils::Vec4ToArgb(c);
+                            c = ColorUtils::ArgbToVec4(settings->prChipOuterBorderColor);
+                            if (ImGui::ColorEdit4("Outer Border##prChipOuterB", reinterpret_cast<float*>(&c), kArgb))
+                                settings->prChipOuterBorderColor = ColorUtils::Vec4ToArgb(c);
+                            ImGui::SameLine(0.0f, 16.0f);
+                            c = ColorUtils::ArgbToVec4(settings->prChipInnerBorderColor);
+                            if (ImGui::ColorEdit4("Inner Border##prChipInnerB", reinterpret_cast<float*>(&c), kArgb))
+                                settings->prChipInnerBorderColor = ColorUtils::Vec4ToArgb(c);
+
+                            const SettingsWidgets::CheckItem chipItems[] = {
+                                { "Color Accent Strip##prChipAcc", &settings->prChipAccent,
+                                  "Thin strip along the chip bottom in the resist's color.\nBuff/debuff states still show their strip when this is off." },
+                                { "Drop Shadow##prChipShadow",     &settings->prChipShadow },
+                                { "Grain Texture##prChipGrain",    &settings->prChipGrain,
+                                  "Grunge overlay on the chip fill (Frames\\ChipGrain.png).\nMakes the flat gradient read as a surface." },
+                                { "Neutral Value Text##prChipTxt", &settings->prChipNeutralText },
+                                { "Top Highlight##prChipHl",       &settings->prChipHighlight },
+                            };
+                            SettingsWidgets::CheckboxGrid(chipItems, IM_ARRAYSIZE(chipItems));
                             if (settings->prChipGrain) {
                                 ImGui::SetNextItemWidth(-FLT_MIN);
                                 ImGui::SliderInt("##prChipGrainOp", &settings->prChipGrainOpacity, 0, 255, "Grain Opacity %d");
                             }
-                            ImGui::Checkbox("Color Accent Strip##prChipAcc", &settings->prChipAccent);
-                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Thin strip along the chip bottom in the resist's color.\nBuff/debuff states still show their strip when this is off.");
-                            ImGui::Checkbox("Neutral Value Text##prChipTxt", &settings->prChipNeutralText);
                         }
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prCornerRadius", &settings->prCornerRadius, 0, 12, "Corner Radius %d");
+                    }
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Icon", "PRIcon", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##prIconSz", &settings->prIconSize, 12, 128, "Icon Size %d");
+
+                    ImGui::TextDisabled("Icon Depth");
+                    const SettingsWidgets::CheckItem depthItems[] = {
+                        { "Duotone##prIconDuo",  &settings->prIconDuotone },
+                        { "Gloss##prIconGloss",  &settings->prIconGloss },
+                        { "Glow##prIconGlow",    &settings->prIconGlow },
+                        { "Outline##prIconOl",   &settings->prIconOutline },
+                        { "Shadow##prIconSh",    &settings->prIconShadow },
+                    };
+                    SettingsWidgets::CheckboxGrid(depthItems, IM_ARRAYSIZE(depthItems));
+                    if (settings->prIconOutline) {
+                        const float swatchW = ImGui::GetFrameHeight();
+                        float olSliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
+                        ImGui::SetNextItemWidth(olSliderW < 80.0f ? 80.0f : olSliderW);
+                        ImGui::SliderInt("##prIconOlW", &settings->prIconOutlineWidth, 1, 3, "Outline Width %d px");
+                        ImGui::SameLine();
+                        c = ColorUtils::ArgbToVec4(settings->prIconOutlineColor);
+                        if (ImGui::ColorEdit4("##prIconOlC", reinterpret_cast<float*>(&c), kArgb))
+                            settings->prIconOutlineColor = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::Spacing();
+                }
+
+                const bool textShown = settings->prShowValue || (prQuickList && settings->prShowNames);
+                if (PartHeader part{"Text", "PRText", textShown}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    float prFs = settings->prFontScale;
+                    if (ImGui::SliderFloat("##prFontScale", &prFs, 0.5f, 2.0f, "Font Scale %.2f"))
+                        settings->prFontScale = prFs;
+
+                    ImGui::TextDisabled("Text Depth");
+                    const SettingsWidgets::CheckItem textItems[] = {
+                        { "Duotone##prTxtDuo", &settings->prTextDuotone },
+                        { "Outline##prTxtOl",  &settings->prTextOutline },
+                        { "Shadow##prTxtSh",   &settings->prTextShadow },
+                    };
+                    SettingsWidgets::CheckboxGrid(textItems, IM_ARRAYSIZE(textItems));
+                    if (settings->prTextOutline) {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prTxtOlA", &settings->prTextOutlineOpacity, 0, 255, "Outline Opacity %d");
                     }
 
-                    ImGui::EndTable();
+                    if (settings->prShowValue && !prPennant) {
+                        ImGui::TextDisabled("Value Position");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prValueOffsetX", &settings->prValueOffsetX, -100, 100, "Value X %d px");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##prValueOffsetY", &settings->prValueOffsetY, -100, 100, "Value Y %d px");
+                        if (ImGui::Button("Reset Value Offset##prValueOffsetReset")) {
+                            settings->prValueOffsetX = 0;
+                            settings->prValueOffsetY = 0;
+                        }
+                    }
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Colors", "PRColors", true}; part.open) {
+                    struct ResistColor { const char* label; std::uint32_t* argb; };
+                    const ResistColor resistColors[] = {
+                        { "Armor##prArmor",     &settings->prArmorColor },
+                        { "Phys Res##prPhys",   &settings->prDmgResistColor },
+                        { "Fire##prFire",       &settings->prFireColor },
+                        { "Frost##prFrost",     &settings->prFrostColor },
+                        { "Shock##prShock",     &settings->prShockColor },
+                        { "Magic##prMagic",     &settings->prMagicColor },
+                        { "Poison##prPoison",   &settings->prPoisonColor },
+                        { "Disease##prDisease", &settings->prDiseaseColor },
+                        { "Speed##prSpeed",     &settings->prSpeedColor },
+                    };
+                    const int colorCount = settings->prShowSpeed ? IM_ARRAYSIZE(resistColors) : IM_ARRAYSIZE(resistColors) - 1;
+                    for (int i = 0; i < colorCount; ++i) {
+                        if (i % 4 != 0) ImGui::SameLine(0.0f, 16.0f);
+                        c = ColorUtils::ArgbToVec4(*resistColors[i].argb);
+                        if (ImGui::ColorEdit4(resistColors[i].label, reinterpret_cast<float*>(&c), kArgb))
+                            *resistColors[i].argb = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::Spacing();
                 }
             }
 
@@ -1370,224 +1465,184 @@ namespace ImGuiRenderer::SettingsUI {
                 ImGui::SetTooltip("When enabled, the widget fades in when gold or carry weight changes,\nthen fades out after the HUD Visibility delay.");
 
             if (settings->enablePlayerResourcesWidget) {
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Layout / Behavior");
+                static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                static const char* kBgStyles[] = { "Solid", "Fade" };
+                static const char* kFadeModes[] = { "Fade Right", "Fade Left", "Fade Down", "Fade Up",
+                                                    "Center Out", "Edge Origin", "Diagonal TL", "Diagonal BL" };
+                ImVec4 c;
                 ImGui::Spacing();
 
-                const char* presLayoutItems[] = { "Vertical", "Horizontal" };
-                SettingsWidgets::SegmentedPicker("Layout##presLayout", &settings->presLayout, presLayoutItems, 2);
-                if (ImGui::SliderInt("Pos X##presPosX", &settings->presPosX, 0, static_cast<int>(displaySize.x)))
+                if (PartHeader part{"General", "PRESGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##presPosX", &settings->presPosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
                     PlayerHUDResources::ForceReposition();
-                if (ImGui::SliderInt("Pos Y##presPosY", &settings->presPosY, 0, static_cast<int>(displaySize.y)))
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##presPosY", &settings->presPosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
                     PlayerHUDResources::ForceReposition();
 
                 ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Items (Show / Hide)");
-                ImGui::Spacing();
+                    ImGui::TextDisabled("Items");
+                    const SettingsWidgets::CheckItem itemToggles[] = {
+                        { "Carry Weight##presCW",          &settings->presShowCarryWeight },
+                        { "Gold##presGold",                &settings->presShowGold },
+                        { "Time##presTime",                &settings->presShowTime },
+                        { "Weather/Location##presWeather", &settings->presShowWeather },
+                    };
+                    SettingsWidgets::CheckboxGrid(itemToggles, IM_ARRAYSIZE(itemToggles));
 
-                if (ImGui::BeginTable("##presShowHide", 2, ImGuiTableFlags_SizingStretchProp)) {
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Show Gold##presGold",       &settings->presShowGold);
-                    ImGui::TableSetColumnIndex(1); ImGui::Checkbox("Show Carry Weight##presCW", &settings->presShowCarryWeight);
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Show Time##presTime",       &settings->presShowTime);
-                    ImGui::TableSetColumnIndex(1); ImGui::Checkbox("Show Weather/Location##presWeather", &settings->presShowWeather);
-                    ImGui::EndTable();
-                }
-
-                if (settings->presShowTime) {
-                    ImGui::Indent(20);
-                    ImGui::Checkbox("24-Hour Clock##pres24Hour", &settings->pres24HourTime);
-                    ImGui::Unindent(20);
-                }
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Appearance");
-                ImGui::Spacing();
-
-                if (ImGui::BeginTable("##PRESAppearanceTable", 2, ImGuiTableFlags_SizingStretchProp)) {
-                    ImGui::TableSetupColumn("##PRESColorCol", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-                    ImGui::TableSetupColumn("##PRESSizeCol",  ImGuiTableColumnFlags_WidthStretch, 0.6f);
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(255, 255, 255, 12));
-                    ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Colors");
-                    ImGui::TableSetColumnIndex(1); ImGui::TextDisabled("Size / Style");
-
-                    ImGui::TableNextRow();
-
-                    ImGui::TableSetColumnIndex(0);
-                    {
-                        static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                        ImVec4 c;
-                        c = ColorUtils::ArgbToVec4(settings->presTextColor);
-                        if (ImGui::ColorEdit4("Text##presTextCol", reinterpret_cast<float*>(&c), kArgb))
-                            settings->presTextColor = ColorUtils::Vec4ToArgb(c);
-                        if (settings->presShowGold) {
-                            c = ColorUtils::ArgbToVec4(settings->presGoldColor);
-                            if (ImGui::ColorEdit4("Gold Icon##presGoldCol", reinterpret_cast<float*>(&c), kArgb))
-                                settings->presGoldColor = ColorUtils::Vec4ToArgb(c);
-                        }
-                        if (settings->presShowCarryWeight) {
-                            c = ColorUtils::ArgbToVec4(settings->presCarryColor);
-                            if (ImGui::ColorEdit4("Carry Icon##presCarryCol", reinterpret_cast<float*>(&c), kArgb))
-                                settings->presCarryColor = ColorUtils::Vec4ToArgb(c);
-                        }
-                        if (settings->presShowTime) {
-                            c = ColorUtils::ArgbToVec4(settings->presTimeColor);
-                            if (ImGui::ColorEdit4("Time Icon##presTimeCol", reinterpret_cast<float*>(&c), kArgb))
-                                settings->presTimeColor = ColorUtils::Vec4ToArgb(c);
-                        }
+                    if (settings->presShowTime || settings->presShowWeather) {
+                        ImGui::TextDisabled("Options");
+                        if (settings->presShowTime)
+                            ImGui::Checkbox("24-Hour Clock##pres24Hour", &settings->pres24HourTime);
+                        if (settings->presShowTime && settings->presShowWeather)
+                            ImGui::SameLine(0.0f, 16.0f);
                         if (settings->presShowWeather) {
-                            c = ColorUtils::ArgbToVec4(settings->presWeatherColor);
-                            if (ImGui::ColorEdit4("Weather Icon##presWeatherCol", reinterpret_cast<float*>(&c), kArgb))
-                                settings->presWeatherColor = ColorUtils::Vec4ToArgb(c);
-                        }
-                    }
+                            ImGui::Checkbox("Separate Weather Window##presLocSep", &settings->presLocSeparate);
+                            if (ImGui::IsItemHovered())
+                                ImGui::SetTooltip("Draw Weather / Location in its own draggable window\ninstead of inline with the other resources.");
+                }
+                }
 
-                    ImGui::TableSetColumnIndex(1);
+                ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Layout", "PRESLayout", true}; part.open) {
+                    const char* presLayoutItems[] = { "Vertical", "Horizontal" };
+                    SettingsWidgets::SegmentedPicker("##presLayout", &settings->presLayout, presLayoutItems, 2);
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##presSpacing", &settings->presSpacing, 0, 40, "Spacing %d px");
+                ImGui::Spacing();
+                        }
+
+                if (PartHeader part{"Background", "PRESBackground", true}; part.open) {
+                    c = ColorUtils::ArgbToVec4(settings->presBgColor);
+                    if (ImGui::ColorEdit4("Background##presBgCol", reinterpret_cast<float*>(&c), kArgb))
+                        settings->presBgColor = ColorUtils::Vec4ToArgb(c);
+                    SettingsWidgets::SegmentedPicker("Background Style##presBgStyle", &settings->presBgStyle, kBgStyles, IM_ARRAYSIZE(kBgStyles));
+                    if (settings->presBgStyle == 1) {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::Combo("##presFadeMode", &settings->presFadeMode, kFadeModes, IM_ARRAYSIZE(kFadeModes));
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##presFadeAnchor", &settings->presFadeAnchor, 0, 60, "Solid Anchor %d%%");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##presFadeLength", &settings->presFadeLength, 10, 100, "Fade Length %d%%");
+                        }
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##presBgPad", &settings->presBgPadding, 0, 24, "Padding %d px");
+                    ImGui::Spacing();
+                        }
+
+                if (PartHeader part{"Icon", "PRESIcon", true}; part.open) {
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##presIconSize", &settings->presIconSize, 0, 128, settings->presIconSize == 0 ? "Icon Size Auto" : "Icon Size %d");
+
+                    struct IconColor { const char* label; std::uint32_t* argb; bool shown; };
+                    const IconColor iconColors[] = {
+                        { "Carry##presCarryCol",     &settings->presCarryColor,   settings->presShowCarryWeight },
+                        { "Gold##presGoldCol",       &settings->presGoldColor,    settings->presShowGold },
+                        { "Time##presTimeCol",       &settings->presTimeColor,    settings->presShowTime },
+                        { "Weather##presWeatherCol", &settings->presWeatherColor, settings->presShowWeather },
+                    };
+                    bool first = true;
+                    for (const auto& ic : iconColors) {
+                        if (!ic.shown) continue;
+                        if (!first) ImGui::SameLine(0.0f, 16.0f);
+                        first = false;
+                        c = ColorUtils::ArgbToVec4(*ic.argb);
+                        if (ImGui::ColorEdit4(ic.label, reinterpret_cast<float*>(&c), kArgb))
+                            *ic.argb = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Text", "PRESText", true}; part.open) {
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    {
                         float presFs = settings->presFontScale;
                         if (ImGui::SliderFloat("##presFontScale", &presFs, 0.5f, 2.0f, "Font Scale %.2f"))
                             settings->presFontScale = presFs;
-                    }
+                    c = ColorUtils::ArgbToVec4(settings->presTextColor);
+                    if (ImGui::ColorEdit4("Text Color##presTextCol", reinterpret_cast<float*>(&c), kArgb))
+                        settings->presTextColor = ColorUtils::Vec4ToArgb(c);
+                    if (settings->presShowWeather) {
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##presSpacing", &settings->presSpacing, 0, 40, "Spacing %d px");
-
-                    ImGui::EndTable();
+                        ImGui::SliderInt("##presLocMax", &settings->presLocMaxChars, 0, 60,
+                            settings->presLocMaxChars == 0 ? "Location Name: No Limit" : "Location Name Max %d chars");
                 }
 
                 ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Background");
-                ImGui::Spacing();
-
-                static constexpr ImGuiColorEditFlags kBgArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                {
-                    ImVec4 c = ColorUtils::ArgbToVec4(settings->presBgColor);
-                    if (ImGui::ColorEdit4("Background##presBgCol", reinterpret_cast<float*>(&c), kBgArgb))
-                        settings->presBgColor = ColorUtils::Vec4ToArgb(c);
                 }
-                {
-                    const char* bgStyles[] = { "Solid", "Fade" };
-                    SettingsWidgets::SegmentedPicker("Background Style##presBgStyle", &settings->presBgStyle, bgStyles, IM_ARRAYSIZE(bgStyles));
-                    if (settings->presBgStyle == 1) {
-                        const char* fadeModes[] = { "Fade Right", "Fade Left", "Fade Down", "Fade Up",
-                                                    "Center Out", "Edge Origin", "Diagonal TL", "Diagonal BL" };
-                        ImGui::SetNextItemWidth(120.0f);
-                        ImGui::Combo("Fade Mode##presFadeMode", &settings->presFadeMode, fadeModes, IM_ARRAYSIZE(fadeModes));
-                        ImGui::SetNextItemWidth(120.0f);
-                        ImGui::SliderInt("Solid Anchor##presFadeAnchor", &settings->presFadeAnchor, 0, 60, "%d%%");
-                        ImGui::SetNextItemWidth(120.0f);
-                        ImGui::SliderInt("Fade Length##presFadeLength", &settings->presFadeLength, 10, 100, "%d%%");
-                    }
-                }
-                ImGui::SliderInt("Bg Padding##presBgPad", &settings->presBgPadding, 0, 24, "%d px");
 
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Weather / Location Window");
-                ImGui::Spacing();
-
-                ImGui::Checkbox("Separate Window##presLocSep", &settings->presLocSeparate);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Draw Weather / Location in its own draggable window\ninstead of inline with the other resources.\nRequires Show Weather to be on.");
+                const bool locWindowShown = settings->presShowWeather && settings->presLocSeparate;
+                if (PartHeader part{"Weather Window", "PRESWeatherWindow", locWindowShown}; part.open) {
 
                 ImGui::Checkbox("Use HUD Visibility Trigger##hvTriggerPlayerLocation", &settings->hvTriggerPlayerLocation);
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("When enabled, the Weather / Location window fades in on a\nweather or location change, then fades out on its own timer\n(independent of the Resources widget).");
-
-                if (settings->presLocSeparate) {
-                    ImGui::SameLine();
+                    ImGui::SameLine(0.0f, 16.0f);
                     if (ImGui::Checkbox("Right Align##presLocAlignR", &settings->presLocAlignRight))
                         PlayerHUDResources::ForceReposition();
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Anchor the window's right edge at Loc Pos X and grow leftward,\nso icon + text sit to the LEFT of the anchor. Keeps a screen-corner\nplacement pinned as the label length changes.");
 
-                    if (ImGui::SliderInt("Loc Pos X##presLocPosX", &settings->presLocPosX, 0, static_cast<int>(displaySize.x)))
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##presLocPosX", &settings->presLocPosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
                         PlayerHUDResources::ForceReposition();
-                    if (ImGui::SliderInt("Loc Pos Y##presLocPosY", &settings->presLocPosY, 0, static_cast<int>(displaySize.y)))
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##presLocPosY", &settings->presLocPosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
                         PlayerHUDResources::ForceReposition();
-                    {
-                        ImVec4 c = ColorUtils::ArgbToVec4(settings->presLocBgColor);
-                        if (ImGui::ColorEdit4("Window Background##presLocBgCol", reinterpret_cast<float*>(&c), kBgArgb))
+
+                    ImGui::TextDisabled("Background");
+                    c = ColorUtils::ArgbToVec4(settings->presLocBgColor);
+                    if (ImGui::ColorEdit4("Background##presLocBgCol", reinterpret_cast<float*>(&c), kArgb))
                             settings->presLocBgColor = ColorUtils::Vec4ToArgb(c);
+                    SettingsWidgets::SegmentedPicker("##presLocBgStyle", &settings->presLocBgStyle, kBgStyles, IM_ARRAYSIZE(kBgStyles));
+                    if (settings->presLocBgStyle == 1) {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::Combo("##presLocFadeMode", &settings->presLocFadeMode, kFadeModes, IM_ARRAYSIZE(kFadeModes));
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##presLocFadeAnchor", &settings->presLocFadeAnchor, 0, 60, "Solid Anchor %d%%");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##presLocFadeLength", &settings->presLocFadeLength, 10, 100, "Fade Length %d%%");
                     }
-                    {
-                        const char* bgStyles[] = { "Solid", "Fade" };
-                        SettingsWidgets::SegmentedPicker("Background Style##presLocBgStyle", &settings->presLocBgStyle, bgStyles, IM_ARRAYSIZE(bgStyles));
-                        if (settings->presLocBgStyle == 1) {
-                            const char* fadeModes[] = { "Fade Right", "Fade Left", "Fade Down", "Fade Up",
-                                                        "Center Out", "Edge Origin", "Diagonal TL", "Diagonal BL" };
-                            ImGui::SetNextItemWidth(120.0f);
-                            ImGui::Combo("Fade Mode##presLocFadeMode", &settings->presLocFadeMode, fadeModes, IM_ARRAYSIZE(fadeModes));
-                            ImGui::SetNextItemWidth(120.0f);
-                            ImGui::SliderInt("Solid Anchor##presLocFadeAnchor", &settings->presLocFadeAnchor, 0, 60, "%d%%");
-                            ImGui::SetNextItemWidth(120.0f);
-                            ImGui::SliderInt("Fade Length##presLocFadeLength", &settings->presLocFadeLength, 10, 100, "%d%%");
-                        }
-                    }
-                    ImGui::SliderInt("Window Bg Padding##presLocBgPad", &settings->presLocBgPadding, 0, 24, "%d px");
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##presLocBgPad", &settings->presLocBgPadding, 0, 24, "Padding %d px");
 
-                    ImGui::Checkbox("Icon Diamond Backdrop##presLocIconDiamond", &settings->presLocIconDiamond);
+                    ImGui::TextDisabled("Icon Backdrop");
+                    ImGui::Checkbox("Diamond##presLocIconDiamond", &settings->presLocIconDiamond);
                     if (settings->presLocIconDiamond) {
-                        ImGui::Indent(20);
-                        {
-                            ImVec4 c = ColorUtils::ArgbToVec4(settings->presLocIconDiamondColor);
-                            if (ImGui::ColorEdit4("Backdrop Color##presLocIconDiamondColor", reinterpret_cast<float*>(&c), kBgArgb))
-                                settings->presLocIconDiamondColor = ColorUtils::Vec4ToArgb(c);
+                        ImGui::SameLine(0.0f, 16.0f);
+                        c = ColorUtils::ArgbToVec4(settings->presLocIconDiamondColor);
+                        if (ImGui::ColorEdit4("Fill##presLocIconDiamondColor", reinterpret_cast<float*>(&c), kArgb))
+                            settings->presLocIconDiamondColor = ColorUtils::Vec4ToArgb(c);
+                        ImGui::SameLine(0.0f, 16.0f);
+                        c = ColorUtils::ArgbToVec4(settings->presLocIconDiamondBorderColor);
+                        if (ImGui::ColorEdit4("Border##presLocIconDiamondBorderColor", reinterpret_cast<float*>(&c), kArgb))
+                            settings->presLocIconDiamondBorderColor = ColorUtils::Vec4ToArgb(c);
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##presLocIconDiamondBorderWidth", &settings->presLocIconDiamondBorderWidth, 0, 6, "Border Width %d px");
                         }
-                        ImGui::SliderInt("Border Width##presLocIconDiamondBorderWidth", &settings->presLocIconDiamondBorderWidth, 0, 6, "%d px");
-                        {
-                            ImVec4 c = ColorUtils::ArgbToVec4(settings->presLocIconDiamondBorderColor);
-                            if (ImGui::ColorEdit4("Border Color##presLocIconDiamondBorderColor", reinterpret_cast<float*>(&c), kBgArgb))
-                                settings->presLocIconDiamondBorderColor = ColorUtils::Vec4ToArgb(c);
-                        }
-                        ImGui::Unindent(20);
+                    ImGui::Spacing();
                     }
-                }
-
-                ImGui::SliderInt("Location Name Max Chars##presLocMax", &settings->presLocMaxChars, 0, 60,
-                    settings->presLocMaxChars == 0 ? "No limit" : "%d chars");
             }
 
             ImGui::Spacing();
             ImGui::Unindent(10);
         }
 
-        bool survivalOpen = (s_phSel == 4);
-
-        if (survivalOpen) {
+        if (s_phSel == 4) {
             ImGui::Indent(10);
             ImGui::Spacing();
-
-            enum { kNeeds, kSupplies, kEnvironment, kSharedStyle };
-            static int s_survivalSection = kNeeds;
-            static constexpr const char* survivalSections[] = { "Needs", "Supplies", "Environment", "Shared Style" };
-            SettingsWidgets::SegmentedPicker("##phSurvSection", &s_survivalSection, survivalSections, IM_ARRAYSIZE(survivalSections));
-            ImGui::Spacing();
-
-            if (s_survivalSection == kNeeds) {
 
             ImGui::Checkbox("Enable Widget##phSurvivalEnable", &settings->enablePlayerSurvivalWidget);
 
             ImGui::Checkbox("Stacking Warning##phSurvStackWarn", &settings->phSurvivalStackWarning);
             if (ImGui::IsItemHovered())
                     ImGui::SetTooltip("Warns you if two survival mods clash.");
-            }
 
-            if (s_survivalSection == kNeeds && settings->enablePlayerSurvivalWidget) {
+            if (settings->enablePlayerSurvivalWidget) {
                 ImGui::Spacing();
                 ImGui::Separator();
                 ImGui::TextDisabled("Preset Styles");
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Presets also change the Shared Style section.");
+                    ImGui::SetTooltip("Presets also change Shared Style, so Supplies and Environment change too.");
                 ImGui::Spacing();
                 {
                     static int presetIndex = 0;
@@ -1599,71 +1654,165 @@ namespace ImGuiRenderer::SettingsUI {
                         PlayerHUDSurvivalPresets::ApplyPreset(*settings, static_cast<std::size_t>(presetIndex));
                 }
 
+                static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                constexpr int kIndicatorNone = 2;
+                constexpr int kIndicatorPips = 0;
+                constexpr int kIndicatorArc  = 3;
+                ImVec4 c;
+
                 ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Layout");
+
+                if (PartHeader part{"General", "SURVGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSurvivalPosX", &settings->phSurvivalPosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
+                        PlayerHUDSurvival::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSurvivalPosY", &settings->phSurvivalPosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
+                        PlayerHUDSurvival::ForceReposition();
                 ImGui::Spacing();
+                    ImGui::TextDisabled("Show");
+                    const SettingsWidgets::CheckItem showItems[] = {
+                        { "Icon Fill##phSurvFill",           &settings->phSurvivalIconFill },
+                        { "Label##phSurvShowLabel",          &settings->phSurvivalShowLabel },
+                        { "Percentage##phSurvPercentage",    &settings->phSurvivalShowPercentage },
+                        { "Stage##phSurvShowStage",          &settings->phSurvivalShowStage },
+                    };
+                    SettingsWidgets::CheckboxGrid(showItems, IM_ARRAYSIZE(showItems));
 
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Style:");
-                ImGui::SameLine();
-                ImGui::RadioButton("Standard##phSurvStyle", &settings->phSurvivalStyle, 0);
-                ImGui::SameLine();
-                ImGui::RadioButton("Compact##phSurvStyle", &settings->phSurvivalStyle, 1);
+                    static constexpr const char* indicatorNames[] = { "None", "Pips", "Progress Bar", "Arc" };
+                    static constexpr int indicatorValues[] = { kIndicatorNone, kIndicatorPips, 1, kIndicatorArc };
+                    int indicatorPick = 0;
+                    for (int i = 0; i < IM_ARRAYSIZE(indicatorValues); ++i)
+                        if (indicatorValues[i] == settings->phSurvivalIndicatorStyle) indicatorPick = i;
+                    if (SettingsWidgets::SegmentedPicker("Indicator##phSurvIndStyle", &indicatorPick, indicatorNames, IM_ARRAYSIZE(indicatorNames)))
+                        settings->phSurvivalIndicatorStyle = indicatorValues[indicatorPick];
 
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Direction:");
-                ImGui::SameLine();
-                ImGui::RadioButton("Horizontal##phSurvDir", &settings->phSurvivalDirection, 0);
-                ImGui::SameLine();
-                ImGui::RadioButton("Vertical##phSurvDir", &settings->phSurvivalDirection, 1);
-
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Indicator:");
-                ImGui::SameLine();
-                ImGui::RadioButton("None##phSurvIndStyle", &settings->phSurvivalIndicatorStyle, 2);
-                ImGui::SameLine();
-                ImGui::RadioButton("Pips##phSurvIndStyle", &settings->phSurvivalIndicatorStyle, 0);
-                ImGui::SameLine();
-                ImGui::RadioButton("Progress Bar##phSurvIndStyle", &settings->phSurvivalIndicatorStyle, 1);
-                ImGui::SameLine();
-                ImGui::RadioButton("Arc##phSurvIndStyle", &settings->phSurvivalIndicatorStyle, 3);
-                ImGui::Checkbox("Icon Fill##phSurvFill", &settings->phSurvivalIconFill);
-                if (settings->phSurvivalIndicatorStyle == 0) {
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Pip Design:");
-                    ImGui::SameLine();
-                    ImGui::RadioButton("Circle##phSurvPip", &settings->phSurvivalPipShape, 0);
-                    ImGui::SameLine();
-                    ImGui::RadioButton("Diamond##phSurvPip", &settings->phSurvivalPipShape, 1);
-                }
-                if (settings->phSurvivalIndicatorStyle == 3 && ImGui::CollapsingHeader("Arc##phSurvArc")) {
-                    ImGui::Indent(20);
-                    ImGui::SliderInt("Sweep##phSurvArc", &settings->phSurvivalArcSweep, 1, 360, "%d deg");
-                    ImGui::SliderInt("Rotation##phSurvArc", &settings->phSurvivalArcRotation, 0, 360, "%d deg");
-                    ImGui::SliderFloat("Radius##phSurvArc", &settings->phSurvivalArcRadius, 4.0f, 80.0f, "%.1f px");
-                    ImGui::SliderFloat("Thickness##phSurvArc", &settings->phSurvivalArcThickness, 0.5f, 12.0f, "%.1f px");
-                    ImGui::Unindent(20);
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvivalHideBelowStage", &settings->phSurvivalHideBelowStage, 0, 5, "Auto-Hide Below Stage %d");
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Hide cards below the selected stage.\n0 keeps all cards visible.");
+                    ImGui::Spacing();
                 }
 
-                ImGui::Spacing();
-                if (ImGui::SliderInt("Pos X##phSurvivalPosX", &settings->phSurvivalPosX, 0, static_cast<int>(displaySize.x)))
-                    PlayerHUDSurvival::ForceReposition();
-                if (ImGui::SliderInt("Pos Y##phSurvivalPosY", &settings->phSurvivalPosY, 0, static_cast<int>(displaySize.y)))
-                    PlayerHUDSurvival::ForceReposition();
+                if (PartHeader part{"Layout", "SURVLayout", true}; part.open) {
+                    static constexpr const char* styleNames[] = { "Standard", "Compact" };
+                    SettingsWidgets::SegmentedPicker("Style##phSurvStyle", &settings->phSurvivalStyle, styleNames, IM_ARRAYSIZE(styleNames));
+                    static constexpr const char* directionNames[] = { "Horizontal", "Vertical" };
+                    SettingsWidgets::SegmentedPicker("Direction##phSurvDir", &settings->phSurvivalDirection, directionNames, IM_ARRAYSIZE(directionNames));
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvivalCardW", &settings->phSurvivalCardWidth, 40, 300, "Card Width %d px");
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvivalCardSpacing", &settings->phSurvivalCardSpacing, 0, 60, "Card Spacing %d px");
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvPaddingX", &settings->phSurvivalInnerPaddingX,
+                                     -1, 40, settings->phSurvivalInnerPaddingX < 0 ? "Padding X Default" : "Padding X %d px");
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvPaddingY", &settings->phSurvivalInnerPaddingY,
+                                     -1, 40, settings->phSurvivalInnerPaddingY < 0 ? "Padding Y Default" : "Padding Y %d px");
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Background", "SURVBackground", true}; part.open) {
+                    const SettingsWidgets::CheckItem bgItems[] = {
+                        { "Border##phSurvBorder",       &settings->phSurvivalShowBorder },
+                        { "Duotone##phSurvBgDuotone",   &settings->phSurvivalBgDuotone },
+                        { "Texture##phSurvBgTexture",   &settings->phSurvivalBgTexture },
+                    };
+                    SettingsWidgets::CheckboxGrid(bgItems, IM_ARRAYSIZE(bgItems));
+                    c = ColorUtils::ArgbToVec4(settings->phSurvivalBgColor);
+                    if (ImGui::ColorEdit4("Card BG##phSurvBg", reinterpret_cast<float*>(&c), kArgb))
+                        settings->phSurvivalBgColor = ColorUtils::Vec4ToArgb(c);
+                    if (settings->phSurvivalShowBorder) {
+                ImGui::SameLine();
+                        c = ColorUtils::ArgbToVec4(settings->phSurvivalBorderColor);
+                        if (SettingsWidgets::ColorEdit4("Border Color##phSurvBorderColor", reinterpret_cast<float*>(&c), kArgb))
+                            settings->phSurvivalBorderColor = ColorUtils::Vec4ToArgb(c);
+                }
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvivalBgRadius", &settings->phSurvivalBgCornerRadius, 0, 40, "Corner Radius %d px");
+                    if (settings->phSurvivalShowBorder) {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderFloat("##phSurvBorderWidth", &settings->phSurvivalBorderWidth, 0.5f, 6.0f, "Border Width %.1f px");
+                }
 
                 ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Padding");
-                ImGui::SliderInt("Padding X##phSurvPaddingX", &settings->phSurvivalInnerPaddingX,
-                                 -1, 40, settings->phSurvivalInnerPaddingX < 0 ? "Default" : "%d px");
-                ImGui::SliderInt("Padding Y##phSurvPaddingY", &settings->phSurvivalInnerPaddingY,
-                                 -1, 40, settings->phSurvivalInnerPaddingY < 0 ? "Default" : "%d px");
-                if (ImGui::CollapsingHeader("Fine Adjustments##phSurvPlacement")) {
-                    ImGui::Indent(20);
+                }
+
+                if (PartHeader part{"Icon", "SURVIcon", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSurvivalIconSz", &settings->phSurvivalIconSize, 8, 96, "Icon Size %d px");
+                    ImGui::TextDisabled("Icon Depth is in Shared Style.");
+
+                ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Indicator", "SURVIndicator", settings->phSurvivalIndicatorStyle != kIndicatorNone}; part.open) {
+                    if (settings->phSurvivalIndicatorStyle == kIndicatorPips) {
+                        static constexpr const char* pipNames[] = { "Circle", "Diamond" };
+                        SettingsWidgets::SegmentedPicker("Pip Design##phSurvPip", &settings->phSurvivalPipShape, pipNames, IM_ARRAYSIZE(pipNames));
+                    }
+                    if (settings->phSurvivalIndicatorStyle == kIndicatorArc) {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##phSurvArcSweep", &settings->phSurvivalArcSweep, 1, 360, "Sweep %d deg");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##phSurvArcRotation", &settings->phSurvivalArcRotation, 0, 360, "Rotation %d deg");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderFloat("##phSurvArcRadius", &settings->phSurvivalArcRadius, 4.0f, 80.0f, "Radius %.1f px");
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderFloat("##phSurvArcThickness", &settings->phSurvivalArcThickness, 0.5f, 12.0f, "Thickness %.1f px");
+                    }
+                    ImGui::TextDisabled("Indicator Depth");
+                    const SettingsWidgets::CheckItem depthItems[] = {
+                        { "Duotone##phSurvIndDuotone",     &settings->phSurvivalIndicatorDuotone },
+                        { "Glow##phSurvIndGlow",           &settings->phSurvivalIndicatorGlow },
+                        { "Highlight##phSurvIndHighlight", &settings->phSurvivalIndicatorHighlight },
+                        { "Shadow##phSurvIndShadow",       &settings->phSurvivalIndicatorShadow },
+                    };
+                    SettingsWidgets::CheckboxGrid(depthItems, IM_ARRAYSIZE(depthItems));
+                    ImGui::Spacing();
+                }
+
+                const bool textShown = settings->phSurvivalShowStage || settings->phSurvivalShowPercentage;
+                if (PartHeader part{"Text", "SURVText", textShown}; part.open) {
+                    if (settings->phSurvivalShowStage) {
+                        int stageScaleInt = static_cast<int>(settings->phSurvivalStageScale * 100);
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        if (ImGui::SliderInt("##phSurvStageScale", &stageScaleInt, 40, 200, "Stage Scale %d%%"))
+                            settings->phSurvivalStageScale = static_cast<float>(stageScaleInt) / 100.0f;
+                    }
+                    if (settings->phSurvivalShowPercentage) {
+                        int percentageScaleInt = static_cast<int>(settings->phSurvivalPercentageScale * 100);
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        if (ImGui::SliderInt("##phSurvPercentageScale", &percentageScaleInt, 30, 200, "Percentage Scale %d%%"))
+                            settings->phSurvivalPercentageScale = static_cast<float>(percentageScaleInt) / 100.0f;
+                    }
+                    ImGui::TextDisabled("Label color, scale and Text Depth are in Shared Style.");
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Colors", "SURVColors", true}; part.open) {
+                    struct NeedColor { const char* label; std::uint32_t* argb; const char* tooltip; };
+                    const NeedColor needColors[] = {
+                        { "Cold##phSurvCold",       &settings->phSurvivalColdColor,    "Also used by Environment." },
+                        { "Fatigue##phSurvFatigue", &settings->phSurvivalFatigueColor, nullptr },
+                        { "Hunger##phSurvHunger",   &settings->phSurvivalHungerColor,  nullptr },
+                        { "Thirst##phSurvThirst",   &settings->phSurvivalThirstColor,  nullptr },
+                    };
+                    for (int i = 0; i < IM_ARRAYSIZE(needColors); ++i) {
+                        if (i != 0) ImGui::SameLine();
+                        c = ColorUtils::ArgbToVec4(*needColors[i].argb);
+                        if (ImGui::ColorEdit4(needColors[i].label, reinterpret_cast<float*>(&c), kArgb))
+                            *needColors[i].argb = ColorUtils::Vec4ToArgb(c);
+                        if (needColors[i].tooltip && ImGui::IsItemHovered())
+                            ImGui::SetTooltip("%s", needColors[i].tooltip);
+                    }
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Fine Adjustments", "SURVFine", true}; part.open) {
                     static int selectedElement = 0;
                     const bool available[] = { true, settings->phSurvivalShowLabel,
-                                               settings->phSurvivalShowStage, settings->phSurvivalIndicatorStyle != 2,
+                                               settings->phSurvivalShowStage, settings->phSurvivalIndicatorStyle != kIndicatorNone,
                                                settings->phSurvivalShowPercentage };
                     if (!available[selectedElement]) selectedElement = 0;
                     const char* elementNames[] = { "Icon", "Label", "Stage", "Indicator", "Percentage" };
@@ -1689,307 +1838,202 @@ namespace ImGuiRenderer::SettingsUI {
                     }
                     if (settings->phSurvivalIconFill)
                         ImGui::TextDisabled("Icon Fill follows the icon offsets.");
-                    ImGui::Unindent(20);
+                    ImGui::Spacing();
                 }
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Items (Show / Hide)");
-                ImGui::Spacing();
-                ImGui::Checkbox("Label##phSurvShowLabel", &settings->phSurvivalShowLabel);
-                ImGui::SameLine();
-                ImGui::Checkbox("Stage##phSurvShowStage", &settings->phSurvivalShowStage);
-                ImGui::SameLine();
-                ImGui::Checkbox("Percentage##phSurvPercentage", &settings->phSurvivalShowPercentage);
-                ImGui::SetNextItemWidth(200.0f);
-                ImGui::SliderInt("##phSurvivalHideBelowStage", &settings->phSurvivalHideBelowStage, 0, 5, "Auto-Hide Below Stage %d");
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Hide cards below the selected stage.\n0 keeps all cards visible.");
 
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Card Size");
-                ImGui::Spacing();
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##phSurvivalIconSz", &settings->phSurvivalIconSize, 8, 96, "Icon Size %d px");
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##phSurvivalCardW", &settings->phSurvivalCardWidth, 40, 300, "Card Width %d px");
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##phSurvivalCardSpacing", &settings->phSurvivalCardSpacing, 0, 60, "Card Spacing %d px");
-                    {
-                        int stageScaleInt = static_cast<int>(settings->phSurvivalStageScale * 100);
-                        ImGui::SetNextItemWidth(-FLT_MIN);
-                        if (ImGui::SliderInt("##phSurvStageScale", &stageScaleInt, 40, 200, "Stage Scale %d%%"))
-                            settings->phSurvivalStageScale = static_cast<float>(stageScaleInt) / 100.0f;
-                    }
-                    if (settings->phSurvivalShowPercentage) {
-                        int percentageScaleInt = static_cast<int>(settings->phSurvivalPercentageScale * 100);
-                        ImGui::SetNextItemWidth(-FLT_MIN);
-                        if (ImGui::SliderInt("##phSurvPercentageScale", &percentageScaleInt, 30, 200, "Percentage Scale %d%%"))
-                            settings->phSurvivalPercentageScale = static_cast<float>(percentageScaleInt) / 100.0f;
-                    }
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Need Colors");
-                ImGui::Spacing();
-                {
-                    static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 c;
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalColdColor);
-                    if (ImGui::ColorEdit4("Cold##phSurvCold", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalColdColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalHungerColor);
-                    if (ImGui::ColorEdit4("Hunger##phSurvHunger", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalHungerColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalFatigueColor);
-                    if (ImGui::ColorEdit4("Fatigue##phSurvFatigue", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalFatigueColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalThirstColor);
-                    if (ImGui::ColorEdit4("Thirst##phSurvThirst", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalThirstColor = ColorUtils::Vec4ToArgb(c);
-                }
-                ImGui::TextDisabled("Indicator Depth");
-                ImGui::Checkbox("Shadow##phSurvIndShadow", &settings->phSurvivalIndicatorShadow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Duotone##phSurvIndDuotone", &settings->phSurvivalIndicatorDuotone);
-                ImGui::SameLine();
-                ImGui::Checkbox("Glow##phSurvIndGlow", &settings->phSurvivalIndicatorGlow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Highlight##phSurvIndHighlight", &settings->phSurvivalIndicatorHighlight);
+                DrawSurvivalSharedStyle(settings);
             }
+            ImGui::Unindent(10);
+        }
 
-            if (s_survivalSection == kSupplies) {
-                ImGui::Checkbox("Enable Supplies HUD##phSuppliesEnable", &settings->phSuppliesEnable);
-                if (settings->phSuppliesEnable) {
-                    constexpr int kPennantStyle = 1;
+        if (s_phSel == 5) {
+            ImGui::Indent(10);
+            ImGui::Spacing();
+
+            ImGui::Checkbox("Enable Widget##phSuppliesEnable", &settings->phSuppliesEnable);
+            ImGui::Checkbox("Use HUD Visibility Trigger##phSupHVTrigger", &settings->hvTriggerPlayerSupplies);
+            if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("When enabled, the widget fades in when a supply count changes,\nstays while a needed supply is at zero, then fades out after the HUD Visibility delay.");
+
+            if (settings->phSuppliesEnable) {
+                static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                constexpr int kPennantStyle = 1;
+                const bool suppliesPennant = settings->phSuppliesStyle == kPennantStyle;
+                ImVec4 c;
+                ImGui::Spacing();
+
+                if (PartHeader part{"General", "SUPGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSuppliesPosX", &settings->phSuppliesPosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
+                        PlayerHUDSupplies::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSuppliesPosY", &settings->phSuppliesPosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
+                        PlayerHUDSupplies::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSuppliesScale", &settings->phSuppliesScale, 50, 200, "Scale %d%%"))
+                        PlayerHUDSupplies::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSuppliesEmpty", &settings->phSuppliesEmptyOpacity, 0, 100, "Empty Opacity %d%%");
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Supplies you have none of. 0 hides them.");
+
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("Show");
+                    if (ImGui::Checkbox("Change Messages##phSuppliesMsg", &settings->phSuppliesShowMessages))
+                        PlayerHUDSupplies::ForceReposition();
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("+2 Food");
+                    if (!suppliesPennant) {
+                        ImGui::SameLine(0.0f, 16.0f);
+                        if (ImGui::Checkbox("Names##phSuppliesNames", &settings->phSuppliesShowNames))
+                            PlayerHUDSupplies::ForceReposition();
+                    }
+                    if (settings->phSuppliesShowMessages) {
+                        static const char* const popupSpots[] = { "At Item", "List End" };
+                        SettingsWidgets::SegmentedPicker("Message Popup##phSupPopup", &settings->phSuppliesPopup, popupSpots, 2);
+                }
+                ImGui::Spacing();
+                    }
+
+                if (PartHeader part{"Layout", "SUPLayout", true}; part.open) {
                     static const char* const supplyStyles[] = { "Quick List", "Pennant" };
                     if (SettingsWidgets::SegmentedPicker("Style##phSupStyle", &settings->phSuppliesStyle, supplyStyles, 2))
                         PlayerHUDSupplies::ForceReposition();
-                    const bool suppliesPennant = settings->phSuppliesStyle == kPennantStyle;
                     if (suppliesPennant) {
                         static const char* const clothDirs[] = { "Auto", "Down", "Up", "Left", "Right" };
                         if (SettingsWidgets::SegmentedPicker("Cloth Direction##phSupCloth", &settings->phSuppliesClothDir, clothDirs, 5))
                             PlayerHUDSupplies::ForceReposition();
                     }
+                    const int oldAnchor = settings->phSuppliesAnchor;
                     if (SettingsWidgets::FlowLayoutRows("phSuppliesFlow", &settings->phSuppliesLayout, &settings->phSuppliesAnchor,
                                                         &settings->phSuppliesMaxItems, &settings->phSuppliesWrapAfter, 5))
                         PlayerHUDSupplies::ForceReposition();
-                    if (ImGui::SliderInt("Scale##phSuppliesScale", &settings->phSuppliesScale, 50, 200, "%d%%"))
+                    if (settings->phSuppliesAnchor != oldAnchor)
+                        PlayerHUDSupplies::KeepPlaceOnAnchorChange(oldAnchor);
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSuppliesSpacing", &settings->phSuppliesSpacing, 0, 60, "Spacing %d px"))
                         PlayerHUDSupplies::ForceReposition();
-                    if (!suppliesPennant && ImGui::Checkbox("Show Names##phSuppliesNames", &settings->phSuppliesShowNames))
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Background", "SUPBackground", true}; part.open) {
+                    struct BackColor { const char* label; std::uint32_t* argb; };
+                    const BackColor backColors[] = {
+                        { "BG##phSupBack",     &settings->phSuppliesBgColor },
+                        { "Border##phSupBack", &settings->phSuppliesBorderColor },
+                        { "Strip##phSupBack",  &settings->phSuppliesStripColor },
+                    };
+                    for (int i = 0; i < IM_ARRAYSIZE(backColors); ++i) {
+                        if (i != 0) ImGui::SameLine();
+                        c = ColorUtils::ArgbToVec4(*backColors[i].argb);
+                        if (ImGui::ColorEdit4(backColors[i].label, reinterpret_cast<float*>(&c), kArgb))
+                            *backColors[i].argb = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phSupBorderW", &settings->phSuppliesBorderWidth, 0, 6, "Border Width %d px");
+                    if (!suppliesPennant) {
+                        ImGui::SetNextItemWidth(-FLT_MIN);
+                        ImGui::SliderInt("##phSupRadius", &settings->phSuppliesCornerRadius, 0, 50, "Corner Radius %d%%");
+                    }
+                    ImGui::Spacing();
+                }
+
+                const bool supTextShown = (!suppliesPennant && settings->phSuppliesShowNames) || settings->phSuppliesShowMessages;
+                if (PartHeader part{"Text", "SUPText", supTextShown}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phSuppliesNameScale", &settings->phSuppliesNameScale, 40, 200, "Name Scale %d%%"))
                         PlayerHUDSupplies::ForceReposition();
-                    ImGui::SliderInt("Empty Opacity##phSuppliesEmpty", &settings->phSuppliesEmptyOpacity, 0, 100, "%d%%");
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Supplies you have none of. 0 hides them.");
-                    {
-                        static constexpr ImGuiColorEditFlags kSupplyArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Colors", "SUPColors", true}; part.open) {
                         struct SupplyColor { const char* label; std::uint32_t* argb; };
                         const SupplyColor supplyColors[] = {
+                        { "Dirty Water##phSupCol", &settings->phSuppliesDirtyWaterColor },
+                        { "Drinks##phSupCol",      &settings->phSuppliesDrinksColor },
+                        { "Firewood##phSupCol",    &settings->phSuppliesFirewoodColor },
                             { "Food##phSupCol",        &settings->phSuppliesFoodColor },
-                            { "Drinks##phSupCol",      &settings->phSuppliesDrinksColor },
-                            { "Waterskin##phSupCol",   &settings->phSuppliesWaterskinColor },
-                            { "Dirty Water##phSupCol", &settings->phSuppliesDirtyWaterColor },
-                            { "Firewood##phSupCol",    &settings->phSuppliesFirewoodColor },
                             { "Tents##phSupCol",       &settings->phSuppliesTentsColor },
                             { "Torches##phSupCol",     &settings->phSuppliesTorchesColor },
+                        { "Waterskin##phSupCol",   &settings->phSuppliesWaterskinColor },
                         };
-                        ImGui::Spacing();
-                        ImGui::TextDisabled("Colors");
                         for (int i = 0; i < IM_ARRAYSIZE(supplyColors); ++i) {
                             constexpr int kColorsPerRow = 4;
                             if (i % kColorsPerRow != 0) ImGui::SameLine();
-                            ImVec4 c = ColorUtils::ArgbToVec4(*supplyColors[i].argb);
-                            if (ImGui::ColorEdit4(supplyColors[i].label, reinterpret_cast<float*>(&c), kSupplyArgb))
+                        c = ColorUtils::ArgbToVec4(*supplyColors[i].argb);
+                        if (ImGui::ColorEdit4(supplyColors[i].label, reinterpret_cast<float*>(&c), kArgb))
                                 *supplyColors[i].argb = ColorUtils::Vec4ToArgb(c);
                         }
+                    ImGui::Spacing();
                     }
-                    {
-                        static constexpr ImGuiColorEditFlags kBackArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                        struct BackColor { const char* label; std::uint32_t* argb; };
-                        const BackColor backColors[] = {
-                            { "BG##phSupBack",     &settings->phSuppliesBgColor },
-                            { "Strip##phSupBack",  &settings->phSuppliesStripColor },
-                            { "Border##phSupBack", &settings->phSuppliesBorderColor },
-                        };
+
+                DrawSurvivalSharedStyle(settings);
+            }
+            ImGui::Unindent(10);
+        }
+
+        if (s_phSel == 6) {
+            ImGui::Indent(10);
                         ImGui::Spacing();
-                        ImGui::TextDisabled("Background");
-                        for (int i = 0; i < IM_ARRAYSIZE(backColors); ++i) {
-                            if (i != 0) ImGui::SameLine();
-                            ImVec4 c = ColorUtils::ArgbToVec4(*backColors[i].argb);
-                            if (ImGui::ColorEdit4(backColors[i].label, reinterpret_cast<float*>(&c), kBackArgb))
-                                *backColors[i].argb = ColorUtils::Vec4ToArgb(c);
-                        }
-                        ImGui::SliderInt("Border Width##phSupBorderW", &settings->phSuppliesBorderWidth, 0, 6, "%d px");
-                        if (!suppliesPennant)
-                            ImGui::SliderInt("Corner Radius##phSupRadius", &settings->phSuppliesCornerRadius, 0, 50, "%d%%");
-                    }
-                    ImGui::Checkbox("Change Messages##phSuppliesMsg", &settings->phSuppliesShowMessages);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("+2 Food");
-                    if (settings->phSuppliesShowMessages) {
-                        static const char* const popupSpots[] = { "At Item", "List End" };
-                        SettingsWidgets::SegmentedPicker("Popup##phSupPopup", &settings->phSuppliesPopup, popupSpots, 2);
-                    }
-                }
-            }
 
-            if (s_survivalSection == kEnvironment) {
-                ImGui::Checkbox("Enable Environment HUD##phEnvEnable", &settings->phEnvEnable);
+            ImGui::Checkbox("Enable Widget##phEnvEnable", &settings->phEnvEnable);
+                    if (ImGui::IsItemHovered())
+                ImGui::SetTooltip("Only shows while a survival mod is active.");
                 if (settings->phEnvEnable) {
-                    if (ImGui::SliderInt("Scale##phEnvScale", &settings->phEnvScale, 50, 200, "%d%%"))
+                    static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                    ImVec4 c;
+                ImGui::Spacing();
+
+                if (PartHeader part{"General", "ENVGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phEnvPosX", &settings->phEnvPosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
                         PlayerHUDEnvironment::ForceReposition();
-                    ImGui::Checkbox("Hide Resources Weather##phEnvHideWeather", &settings->phEnvHideResourcesWeather);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Weather shows here, so the Resources widget hides it. Place names stay.");
-                    ImGui::Checkbox("Hide Cold Need##phEnvHideCold", &settings->phEnvHideColdNeed);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Cold shows here, so Needs drops its Cold or Exposure card.");
-                }
-            }
-
-            if (s_survivalSection == kSharedStyle) {
-                ImGui::TextDisabled("Used by Needs, Supplies and Environment.");
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Text");
-                ImGui::Spacing();
-                {
-                    static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 c;
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalLabelColor);
-                    if (ImGui::ColorEdit4("Label##phSurvLabel", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalLabelColor = ColorUtils::Vec4ToArgb(c);
-                }
-                {
-                    int labelScaleInt = static_cast<int>(settings->phSurvivalLabelScale * 100);
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    if (ImGui::SliderInt("##phSurvLabelScale", &labelScaleInt, 40, 200, "Label Scale %d%%"))
-                        settings->phSurvivalLabelScale = static_cast<float>(labelScaleInt) / 100.0f;
-                }
-
-                ImGui::Spacing();
-                ImGui::TextDisabled("Text Depth");
-                ImGui::Checkbox("Shadow##phSurvTxSh", &settings->phSurvivalTextShadow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Duotone##phSurvTxDuo", &settings->phSurvivalTextDuotone);
-                ImGui::SameLine();
-                ImGui::Checkbox("Outline##phSurvTxOl", &settings->phSurvivalTextOutline);
-                if (settings->phSurvivalTextOutline) {
+                    if (ImGui::SliderInt("##phEnvPosY", &settings->phEnvPosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
+                        PlayerHUDEnvironment::ForceReposition();
                     ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##phSurvTxOlOp", &settings->phSurvivalTextOutlineOpacity, 0, 255, "Outline Opacity %d");
+                    if (ImGui::SliderInt("##phEnvScale", &settings->phEnvScale, 50, 200, "Scale %d%%"))
+                        PlayerHUDEnvironment::ForceReposition();
+
+                    ImGui::Spacing();
+                    ImGui::TextDisabled("Hide While Shown");
+                    const SettingsWidgets::CheckItem hideItems[] = {
+                        { "Cold Need##phEnvHideCold", &settings->phEnvHideColdNeed,
+                          "Cold shows here, so Needs drops its Cold or Exposure card." },
+                        { "Resources Weather##phEnvHideWeather", &settings->phEnvHideResourcesWeather,
+                          "Weather shows here, so the Resources widget hides it. Place names stay." },
+                    };
+                    SettingsWidgets::CheckboxGrid(hideItems, IM_ARRAYSIZE(hideItems));
+                    ImGui::Spacing();
                 }
 
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Icons");
-                ImGui::Spacing();
-
-                ImGui::Spacing();
-                ImGui::TextDisabled("Icon Depth");
-                ImGui::Checkbox("Duotone##phSurvIconDuo", &settings->phSurvivalIconDuotone);
-                ImGui::SameLine();
-                ImGui::Checkbox("Shadow##phSurvIconSh", &settings->phSurvivalIconShadow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Glow##phSurvIconGlow", &settings->phSurvivalIconGlow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Gloss##phSurvIconGloss", &settings->phSurvivalIconGloss);
-
-                ImGui::Checkbox("Outline##phSurvIconOl", &settings->phSurvivalIconOutline);
-                if (settings->phSurvivalIconOutline) {
-                    ImGui::SameLine();
-                    const float swatchW = ImGui::GetFrameHeight();
-                    float olSliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
-                    ImGui::SetNextItemWidth(olSliderW < 80.0f ? 80.0f : olSliderW);
-                    ImGui::SliderInt("##phSurvIconOlW", &settings->phSurvivalIconOutlineWidth, 1, 3, "Outline Width %d px");
-                    ImGui::SameLine();
-                    static constexpr ImGuiColorEditFlags kSurvOlArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 oc = ColorUtils::ArgbToVec4(settings->phSurvivalIconOutlineColor);
-                    if (ImGui::ColorEdit4("##phSurvIconOlC", reinterpret_cast<float*>(&oc), kSurvOlArgb))
-                        settings->phSurvivalIconOutlineColor = ColorUtils::Vec4ToArgb(oc);
-                }
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Cold and Fire");
-                ImGui::Spacing();
-                {
-                    static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 c;
+                if (PartHeader part{"Colors", "ENVColors", true}; part.open) {
                     c = ColorUtils::ArgbToVec4(settings->phSurvivalColdColor);
-                    if (ImGui::ColorEdit4("Cold##phSurvSharedCold", reinterpret_cast<float*>(&c), kArgb))
+                    if (ImGui::ColorEdit4("Cold##phEnvCold", reinterpret_cast<float*>(&c), kArgb))
                         settings->phSurvivalColdColor = ColorUtils::Vec4ToArgb(c);
                     if (ImGui::IsItemHovered())
                         ImGui::SetTooltip("Also changes Cold in Needs.");
                     ImGui::SameLine();
                     c = ColorUtils::ArgbToVec4(settings->phSurvivalFireColor);
-                    if (ImGui::ColorEdit4("Fire##phSurvSharedFire", reinterpret_cast<float*>(&c), kArgb))
+                    if (ImGui::ColorEdit4("Fire##phEnvFire", reinterpret_cast<float*>(&c), kArgb))
                         settings->phSurvivalFireColor = ColorUtils::Vec4ToArgb(c);
-                    if (ImGui::IsItemHovered())
-                        ImGui::SetTooltip("Environment only.");
+                    ImGui::Spacing();
                 }
 
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Alarm");
-                ImGui::Spacing();
-                {
-                    static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 c;
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalAlarmColor);
-                    if (ImGui::ColorEdit4("Final Stage##phSurvAlarm", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalAlarmColor = ColorUtils::Vec4ToArgb(c);
-                }
-                ImGui::SameLine();
-                ImGui::Checkbox("Alarm Pulse##phSurvAlarmPulse", &settings->phSurvivalAlarmPulse);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Needs and Supplies only.");
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Background (Needs)");
-                ImGui::Spacing();
-                ImGui::Checkbox("Border##phSurvBorder", &settings->phSurvivalShowBorder);
-                ImGui::SameLine();
-                ImGui::Checkbox("Texture##phSurvBgTexture", &settings->phSurvivalBgTexture);
-                ImGui::SameLine();
-                ImGui::Checkbox("Duotone##phSurvBgDuotone", &settings->phSurvivalBgDuotone);
-                {
-                    static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 c;
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalBgColor);
-                    if (ImGui::ColorEdit4("Card BG##phSurvBg", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalBgColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::SameLine();
-                    ImGui::BeginDisabled(!settings->phSurvivalShowBorder);
-                    c = ColorUtils::ArgbToVec4(settings->phSurvivalBorderColor);
-                    if (SettingsWidgets::ColorEdit4("Border Color##phSurvBorderColor", reinterpret_cast<float*>(&c), kArgb))
-                        settings->phSurvivalBorderColor = ColorUtils::Vec4ToArgb(c);
-                    ImGui::EndDisabled();
-                }
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##phSurvivalBgRadius", &settings->phSurvivalBgCornerRadius, 0, 40, "BG Corner Radius %d px");
-                ImGui::BeginDisabled(!settings->phSurvivalShowBorder);
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderFloat("##phSurvBorderWidth", &settings->phSurvivalBorderWidth, 0.5f, 6.0f, "Border Width %.1f px");
-                ImGui::EndDisabled();
+                DrawSurvivalSharedStyle(settings);
             }
 
             ImGui::Unindent(10);
         }
 
-        bool diseaseOpen = (s_phSel == 5);
-
-        if (diseaseOpen) {
+        if (s_phSel == 7) {
             ImGui::Indent(10);
             ImGui::Spacing();
 
             ImGui::Checkbox("Enable Widget##phDiseaseEnable", &settings->enablePlayerDiseaseWidget);
-            ImGui::SameLine(); ImGui::TextDisabled("(?)");
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip("Shows contracted diseases (Rockjoint, Ataxia, etc.). Empty when healthy.\nSeverity (Severe / Crippling) shows when Survival Mode is active.");
+            ImGui::Checkbox("Hide in Combat##phDiseaseHideInCombat", &settings->phDiseaseHideInCombat);
 
             if (settings->enablePlayerDiseaseWidget) {
                 ImGui::Spacing();
@@ -2005,178 +2049,155 @@ namespace ImGuiRenderer::SettingsUI {
                         PlayerHUDDiseasePresets::ApplyPreset(*settings, static_cast<std::size_t>(presetIndex));
                 }
 
+                static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
+                ImVec4 c;
+
                 ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Layout");
+
+                if (PartHeader part{"General", "DISGeneral", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phDiseasePosX", &settings->phDiseasePosX, 0, static_cast<int>(displaySize.x), "Pos X %d"))
+                        PlayerHUDDisease::ForceReposition();
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    if (ImGui::SliderInt("##phDiseasePosY", &settings->phDiseasePosY, 0, static_cast<int>(displaySize.y), "Pos Y %d"))
+                        PlayerHUDDisease::ForceReposition();
                 ImGui::Spacing();
+                    ImGui::TextDisabled("Show");
+                    static constexpr const char* kStagedOnly = "Needs a staged disease backend.";
+                    const SettingsWidgets::CheckItem showItems[] = {
+                        { "Alarm Pulse##phDiseaseShowBorder", &settings->phDiseaseShowBorder,
+                          "Pulse at the highest disease stage.\nUses the card above 1% BG opacity, otherwise the icon.\nGrouped glows behind the pips instead." },
+                        { "Magnitude##phDiseaseShowMagnitude", &settings->phDiseaseShowMagnitude },
+                        { "Name##phDiseaseShowLabel",          &settings->phDiseaseShowLabel },
+                        { "Pips##phDiseaseShowPips",           &settings->phDiseaseShowPips, kStagedOnly },
+                        { "Severity##phDiseaseShowStage",      &settings->phDiseaseShowStage, kStagedOnly },
+                    };
+                    SettingsWidgets::CheckboxGrid(showItems, IM_ARRAYSIZE(showItems));
+
+                    ImGui::TextDisabled("Behavior");
+                    const SettingsWidgets::CheckItem behaviorItems[] = {
+                        { "Grouped##phDiseaseGrouped", &settings->phDiseaseGrouped,
+                          "One card with a total count. Shows the most recently changed disease,\nor the worst one after loading or a cure." },
+                        { "Idle Collapse##phDiseaseIdleCollapse", &settings->phDiseaseIdleCollapse,
+                          "Hides names and severity after five seconds without changes.\nGrouped: keeps the badge. Individual: keeps small icons." },
+                    };
+                    SettingsWidgets::CheckboxGrid(behaviorItems, IM_ARRAYSIZE(behaviorItems));
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Layout", "DISLayout", true}; part.open) {
 
                 static const char* kStyles[] = { "Standard", "Compact" };
                 SettingsWidgets::SegmentedPicker("Card Style##phDiseaseStyle", &settings->phDiseaseStyle, kStyles, 2);
                 static const char* kDirs[] = { "Horizontal", "Vertical" };
                 SettingsWidgets::SegmentedPicker("Direction##phDiseaseDir", &settings->phDiseaseDirection, kDirs, 2);
-
-                ImGui::Checkbox("Grouped##phDiseaseGrouped", &settings->phDiseaseGrouped);
-                ImGui::SameLine(); ImGui::TextDisabled("(?)");
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("One card with a total count. Shows the most recently changed disease,\nor the worst one after loading or a cure.");
-
-                ImGui::Checkbox("Idle Collapse##phDiseaseIdleCollapse", &settings->phDiseaseIdleCollapse);
-                ImGui::SameLine(); ImGui::TextDisabled("(?)");
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Hides names and severity after five seconds without changes.\nGrouped: keeps the badge. Individual: keeps small icons.");
-
-                ImGui::Checkbox("Hide in Combat##phDiseaseHideInCombat", &settings->phDiseaseHideInCombat);
-
-                ImGui::Spacing();
-                if (ImGui::SliderInt("Pos X##phDiseasePosX", &settings->phDiseasePosX, 0, static_cast<int>(displaySize.x)))
-                    PlayerHUDDisease::ForceReposition();
-                if (ImGui::SliderInt("Pos Y##phDiseasePosY", &settings->phDiseasePosY, 0, static_cast<int>(displaySize.y)))
-                    PlayerHUDDisease::ForceReposition();
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Items (Show / Hide)");
-                ImGui::Spacing();
-                ImGui::Checkbox("Name##phDiseaseShowLabel", &settings->phDiseaseShowLabel);
-                ImGui::SameLine();
-                ImGui::Checkbox("Severity##phDiseaseShowStage", &settings->phDiseaseShowStage);
-                ImGui::SameLine();
-                ImGui::Checkbox("Pips##phDiseaseShowPips", &settings->phDiseaseShowPips);
-                ImGui::SameLine();
-                // Legacy ShowBorder field/key retained for saved presets.
-                ImGui::Checkbox("Alarm Pulse##phDiseaseShowBorder", &settings->phDiseaseShowBorder);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Pulse at the highest disease stage.\nUses the card above 1%% BG opacity, otherwise the icon.\nGrouped glows behind the pips instead.");
-                ImGui::SameLine();
-                ImGui::Checkbox("Magnitude##phDiseaseShowMagnitude", &settings->phDiseaseShowMagnitude);
-                ImGui::TextDisabled("Severity and pips require a staged disease backend.");
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::TextDisabled("Appearance");
-                ImGui::Spacing();
-
-                if (ImGui::BeginTable("##PhDiseaseAppearanceTable", 2, ImGuiTableFlags_SizingStretchProp)) {
-                    ImGui::TableSetupColumn("##PhDisColorCol", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-                    ImGui::TableSetupColumn("##PhDisSizeCol",  ImGuiTableColumnFlags_WidthStretch, 0.6f);
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(255, 255, 255, 12));
-                    ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Colors");
-                    ImGui::TableSetColumnIndex(1); ImGui::TextDisabled("Size / Style");
-
-                    ImGui::TableNextRow();
-
-                    ImGui::TableSetColumnIndex(0);
-                    {
-                        static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                        ImVec4 c;
-                        c = ColorUtils::ArgbToVec4(settings->phDiseaseBgColor);
-                        if (ImGui::ColorEdit4("Card BG##phDiseaseBg", reinterpret_cast<float*>(&c), kArgb))
-                            settings->phDiseaseBgColor = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->phDiseaseIconBgColor);
-                        if (ImGui::ColorEdit4("Icon BG##phDiseaseIconBg", reinterpret_cast<float*>(&c), kArgb))
-                            settings->phDiseaseIconBgColor = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->phDiseaseLabelColor);
-                        if (ImGui::ColorEdit4("Text##phDiseaseLabelColor", reinterpret_cast<float*>(&c), kArgb))
-                            settings->phDiseaseLabelColor = ColorUtils::Vec4ToArgb(c);
-
-                        ImGui::Spacing();
-                        ImGui::TextDisabled("Severity Colors");
-                        c = ColorUtils::ArgbToVec4(settings->phDiseaseColor);
-                        if (ImGui::ColorEdit4("Disease##phDiseaseColor", reinterpret_cast<float*>(&c), kArgb))
-                            settings->phDiseaseColor = ColorUtils::Vec4ToArgb(c);
-                        c = ColorUtils::ArgbToVec4(settings->phDiseaseAlarmColor);
-                        if (ImGui::ColorEdit4("Crippling##phDiseaseAlarm", reinterpret_cast<float*>(&c), kArgb))
-                            settings->phDiseaseAlarmColor = ColorUtils::Vec4ToArgb(c);
-                    }
-
-                    ImGui::TableSetColumnIndex(1);
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##phDiseaseIconSz", &settings->phDiseaseIconSize, 8, 96, "Icon Size %d px");
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##phDiseaseCardW", &settings->phDiseaseCardWidth, 40, 300, "Card Width %d px");
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##phDiseaseCardSpace", &settings->phDiseaseCardSpacing, 0, 60, "Card Spacing %d px");
-                    ImGui::SetNextItemWidth(-FLT_MIN);
-                    ImGui::SliderInt("##phDiseaseBgRadius", &settings->phDiseaseBgCornerRadius, 0, 40, "BG Corner Radius %d px");
                     ImGui::Spacing();
-                    {
+                }
+
+                if (PartHeader part{"Background", "DISBackground", true}; part.open) {
+                    c = ColorUtils::ArgbToVec4(settings->phDiseaseBgColor);
+                    if (ImGui::ColorEdit4("Card BG##phDiseaseBg", reinterpret_cast<float*>(&c), kArgb))
+                        settings->phDiseaseBgColor = ColorUtils::Vec4ToArgb(c);
+                    const SettingsWidgets::CheckItem bgItems[] = {
+                        { "Border##phDiseaseBgBorder",   &settings->phDiseaseBgBorder },
+                        { "Duotone##phDiseaseBgDuotone", &settings->phDiseaseBgDuotone },
+                        { "Texture##phDiseaseBgTexture", &settings->phDiseaseBgTexture },
+                    };
+                    SettingsWidgets::CheckboxGrid(bgItems, IM_ARRAYSIZE(bgItems));
+                    if (settings->phDiseaseBgBorder) {
+                        c = ColorUtils::ArgbToVec4(settings->phDiseaseBgBorderColor);
+                        if (ImGui::ColorEdit4("Border Color##phDiseaseBgBorderC", reinterpret_cast<float*>(&c), kArgb))
+                            settings->phDiseaseBgBorderColor = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phDiseaseBgRadius", &settings->phDiseaseBgCornerRadius, 0, 40, "Corner Radius %d px");
+                    ImGui::Spacing();
+                }
+
+                if (PartHeader part{"Icon", "DISIcon", true}; part.open) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::SliderInt("##phDiseaseIconSz", &settings->phDiseaseIconSize, 8, 96, "Icon Size %d px");
+                    c = ColorUtils::ArgbToVec4(settings->phDiseaseIconBgColor);
+                    if (ImGui::ColorEdit4("Icon BG##phDiseaseIconBg", reinterpret_cast<float*>(&c), kArgb))
+                        settings->phDiseaseIconBgColor = ColorUtils::Vec4ToArgb(c);
+
+                    ImGui::TextDisabled("Icon Depth");
+                    const SettingsWidgets::CheckItem depthItems[] = {
+                        { "Border##phDiseaseIconBorder", &settings->phDiseaseIconBorder,
+                          "Box lines and severity ring around the Icon BG.\nTurn off with a transparent Icon BG for a bare icon." },
+                        { "Duotone##phDiseaseIconDuo",   &settings->phDiseaseIconDuotone },
+                        { "Gloss##phDiseaseIconGloss",   &settings->phDiseaseIconGloss },
+                        { "Glow##phDiseaseIconGlow",     &settings->phDiseaseIconGlow },
+                        { "Outline##phDiseaseIconOl",    &settings->phDiseaseIconOutline },
+                        { "Shadow##phDiseaseIconSh",     &settings->phDiseaseIconShadow },
+                    };
+                    SettingsWidgets::CheckboxGrid(depthItems, IM_ARRAYSIZE(depthItems));
+                    if (settings->phDiseaseIconOutline) {
+                        const float swatchW = ImGui::GetFrameHeight();
+                        float olSliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
+                        ImGui::SetNextItemWidth(olSliderW < 80.0f ? 80.0f : olSliderW);
+                        ImGui::SliderInt("##phDiseaseIconOlW", &settings->phDiseaseIconOutlineWidth, 1, 3, "Outline Width %d px");
+                        ImGui::SameLine();
+                        c = ColorUtils::ArgbToVec4(settings->phDiseaseIconOutlineColor);
+                        if (ImGui::ColorEdit4("##phDiseaseIconOlC", reinterpret_cast<float*>(&c), kArgb))
+                            settings->phDiseaseIconOutlineColor = ColorUtils::Vec4ToArgb(c);
+                    }
+                    ImGui::Spacing();
+                }
+
+                const bool textShown = settings->phDiseaseShowLabel || settings->phDiseaseShowStage || settings->phDiseaseShowMagnitude;
+                if (PartHeader part{"Text", "DISText", textShown}; part.open) {
+                    c = ColorUtils::ArgbToVec4(settings->phDiseaseLabelColor);
+                    if (ImGui::ColorEdit4("Text##phDiseaseLabelColor", reinterpret_cast<float*>(&c), kArgb))
+                        settings->phDiseaseLabelColor = ColorUtils::Vec4ToArgb(c);
+                    if (settings->phDiseaseShowLabel) {
                         int s = static_cast<int>(settings->phDiseaseLabelScale * 100);
                         ImGui::SetNextItemWidth(-FLT_MIN);
                         if (ImGui::SliderInt("##phDiseaseLabelScale", &s, 40, 200, "Name Scale %d%%"))
                             settings->phDiseaseLabelScale = static_cast<float>(s) / 100.0f;
                     }
-                    {
+                    if (settings->phDiseaseShowStage || settings->phDiseaseShowMagnitude) {
                         int s = static_cast<int>(settings->phDiseaseStageScale * 100);
                         ImGui::SetNextItemWidth(-FLT_MIN);
-                        if (ImGui::SliderInt("##phDiseaseStageScale", &s, 40, 200, "Text Scale %d%%"))
+                        if (ImGui::SliderInt("##phDiseaseStageScale", &s, 40, 200, "Severity Scale %d%%"))
                             settings->phDiseaseStageScale = static_cast<float>(s) / 100.0f;
                     }
-
-                    ImGui::EndTable();
-                }
-
-                ImGui::Spacing();
                 ImGui::TextDisabled("Text Depth");
-                ImGui::Checkbox("Shadow##phDiseaseTxSh", &settings->phDiseaseTextShadow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Duotone##phDiseaseTxDuo", &settings->phDiseaseTextDuotone);
-                ImGui::SameLine();
-                ImGui::Checkbox("Outline##phDiseaseTxOl", &settings->phDiseaseTextOutline);
+                    const SettingsWidgets::CheckItem textItems[] = {
+                        { "Duotone##phDiseaseTxDuo", &settings->phDiseaseTextDuotone },
+                        { "Outline##phDiseaseTxOl",  &settings->phDiseaseTextOutline },
+                        { "Shadow##phDiseaseTxSh",   &settings->phDiseaseTextShadow },
+                    };
+                    SettingsWidgets::CheckboxGrid(textItems, IM_ARRAYSIZE(textItems));
                 if (settings->phDiseaseTextOutline) {
                     ImGui::SetNextItemWidth(-FLT_MIN);
                     ImGui::SliderInt("##phDiseaseTxOlOp", &settings->phDiseaseTextOutlineOpacity, 0, 255, "Outline Opacity %d");
                 }
 
                 ImGui::Spacing();
-                ImGui::TextDisabled("BG Depth");
-                ImGui::Checkbox("Border##phDiseaseBgBorder", &settings->phDiseaseBgBorder);
-                if (settings->phDiseaseBgBorder) {
-                    ImGui::SameLine();
-                    static constexpr ImGuiColorEditFlags kDisBorderArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 bc = ColorUtils::ArgbToVec4(settings->phDiseaseBgBorderColor);
-                    if (ImGui::ColorEdit4("##phDiseaseBgBorderC", reinterpret_cast<float*>(&bc), kDisBorderArgb))
-                        settings->phDiseaseBgBorderColor = ColorUtils::Vec4ToArgb(bc);
                 }
-                ImGui::SameLine();
-                ImGui::Checkbox("Texture##phDiseaseBgTexture", &settings->phDiseaseBgTexture);
-                ImGui::SameLine();
-                ImGui::Checkbox("Duotone##phDiseaseBgDuotone", &settings->phDiseaseBgDuotone);
+
+                if (PartHeader part{"Colors", "DISColors", true}; part.open) {
+                    c = ColorUtils::ArgbToVec4(settings->phDiseaseColor);
+                    if (ImGui::ColorEdit4("Disease##phDiseaseColor", reinterpret_cast<float*>(&c), kArgb))
+                        settings->phDiseaseColor = ColorUtils::Vec4ToArgb(c);
+                    ImGui::SameLine();
+                    c = ColorUtils::ArgbToVec4(settings->phDiseaseAlarmColor);
+                    if (ImGui::ColorEdit4("Crippling##phDiseaseAlarm", reinterpret_cast<float*>(&c), kArgb))
+                        settings->phDiseaseAlarmColor = ColorUtils::Vec4ToArgb(c);
 
                 ImGui::Spacing();
-                ImGui::TextDisabled("Icon Depth");
-                ImGui::Checkbox("Duotone##phDiseaseIconDuo", &settings->phDiseaseIconDuotone);
-                ImGui::SameLine();
-                ImGui::Checkbox("Shadow##phDiseaseIconSh", &settings->phDiseaseIconShadow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Glow##phDiseaseIconGlow", &settings->phDiseaseIconGlow);
-                ImGui::SameLine();
-                ImGui::Checkbox("Gloss##phDiseaseIconGloss", &settings->phDiseaseIconGloss);
-                ImGui::SameLine();
-                ImGui::Checkbox("Border##phDiseaseIconBorder", &settings->phDiseaseIconBorder);
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Box lines and severity ring around the Icon BG.\nTurn off with a transparent Icon BG for a bare icon.");
-
-                ImGui::Checkbox("Outline##phDiseaseIconOl", &settings->phDiseaseIconOutline);
-                if (settings->phDiseaseIconOutline) {
-                    ImGui::SameLine();
-                    const float swatchW = ImGui::GetFrameHeight();
-                    float olSliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
-                    ImGui::SetNextItemWidth(olSliderW < 80.0f ? 80.0f : olSliderW);
-                    ImGui::SliderInt("##phDiseaseIconOlW", &settings->phDiseaseIconOutlineWidth, 1, 3, "Outline Width %d px");
-                    ImGui::SameLine();
-                    static constexpr ImGuiColorEditFlags kDiseaseOlArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
-                    ImVec4 oc = ColorUtils::ArgbToVec4(settings->phDiseaseIconOutlineColor);
-                    if (ImGui::ColorEdit4("##phDiseaseIconOlC", reinterpret_cast<float*>(&oc), kDiseaseOlArgb))
-                        settings->phDiseaseIconOutlineColor = ColorUtils::Vec4ToArgb(oc);
                 }
             }
 
             ImGui::Unindent(10);
         }
 
-        if (s_phSel == 6)
+        if (s_phSel == 8)
             RenderPlayerHUDEffectsSection(settings, displaySize);
 
         ImGui::Spacing();
@@ -2305,9 +2326,11 @@ namespace ImGuiRenderer::SettingsUI {
 
         // 9. Player Survival
         int phSurvivalScale = settings->phSurvivalScale;
-        if (ImGui::SliderInt("Player Survival##ScalingSurvivalScale", &phSurvivalScale, 50, 200, "%d%%")) {
+        if (ImGui::SliderInt("Survival (Needs, Supplies, Environment)##ScalingSurvivalScale", &phSurvivalScale, 50, 200, "%d%%")) {
             settings->phSurvivalScale = phSurvivalScale;
             PlayerHUDSurvival::ForceReposition();
+            PlayerHUDSupplies::ForceReposition();
+            PlayerHUDEnvironment::ForceReposition();
         }
 
         // 10. Player Disease

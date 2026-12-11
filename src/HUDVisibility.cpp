@@ -47,6 +47,7 @@ namespace HUDVisibility {
                 case WidgetID::PinnedItems:     return s->hvTriggerPinnedItems;
                 case WidgetID::StableMount:     return s->hvTriggerStableMount;
                 case WidgetID::PlayerLocation:  return s->hvTriggerPlayerLocation;
+                case WidgetID::PlayerSupplies:  return s->hvTriggerPlayerSupplies;
                 default:                        return false;
             }
         }

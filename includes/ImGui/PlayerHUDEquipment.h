@@ -11,6 +11,7 @@ namespace PlayerHUDEquipment {
     void RenderContent(bool allowDrag = false);
     void ForceReposition();
     void MarkSlotsDirty();
+    bool DurabilityAvailable();
     bool ShowsAsBadge(const EffectAttribution::GroupKey& key);
     void NotifyShoutPressed();
 }

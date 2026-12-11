@@ -159,6 +159,7 @@ namespace PlayerHUDResistances {
         style.fontSize = ScalePx(style.font->LegacySize * settings->prFontScale);
         style.iconSize = ScalePx(static_cast<float>(settings->prIconSize));
         style.showCount = settings->prShowValue;
+        style.countOffset = ImVec2(ScalePx(static_cast<float>(settings->prValueOffsetX)), ScalePx(static_cast<float>(settings->prValueOffsetY)));
         style.pulseBad = false;
         style.padX = ScalePx(10.0f);
         style.padY = ScalePx(3.0f);
@@ -619,6 +620,8 @@ namespace PlayerHUDResistances {
                 textPos = ImVec2(left ? itemMin.x + iconSz + columnTextGap : itemMin.x, midY - lineH * 0.5f);
                 }
             if (e.icon) DrawIconMeter(iconPos, e.icon, iconSz, e.color, fillFrac);
+            textPos.x += ScalePx(static_cast<float>(settings->prValueOffsetX));
+            textPos.y += ScalePx(static_cast<float>(settings->prValueOffsetY));
             if (showValue) DrawValueText(textPos, valueTextCol, valBuf);
             if (e.symptom) {
                 const float inset = settings->prBgTintEnabled ? ScalePx(2.0f) : 0.0f;

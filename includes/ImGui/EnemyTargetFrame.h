@@ -5,4 +5,6 @@ namespace EnemyTargetFrame {
     void RenderHUD();
 
     void RenderPreview();
+
+    void KeepPlaceOnAnchorChange();
 }

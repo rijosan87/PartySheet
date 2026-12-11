@@ -1,4 +1,5 @@
 #include "../../includes/ImGui/EnemyTargetSettings.h"
+#include "../../includes/ImGui/EnemyTargetFrame.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/ImGui/RendererSections.h"
 #include "../../includes/BackgroundManager.h"
@@ -12,18 +13,54 @@
 namespace ImGuiRenderer::SettingsUI {
 
     namespace {
+        using SettingsWidgets::PartHeader;
         constexpr const char* kGrowLabels[] = { "Top", "Bottom" };
 
-        void RenderGeneral(EnemyTargetSettings::Values& a_values)
+        void FullSlider(const char* a_id, int* a_value, int a_min, int a_max, const char* a_format)
         {
-            ImGui::Checkbox("Enable Enemy HUD##et", &a_values.enabled);
             ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##etScale", &a_values.scale, 50, 200, "Scale %d%%");
+            ImGui::SliderInt(a_id, a_value, a_min, a_max, a_format);
         }
 
-        void RenderHealthBar(EnemyTargetSettings::Values& a_values)
+        void GeneralPart(EnemyTargetSettings::Values& a_values, const ImVec2& a_displaySize)
         {
-            ImGui::TextDisabled("Health Bar");
+            PartHeader part{"General", "ETGeneral", true};
+            if (!part.open) return;
+            FullSlider("##etPosX", &a_values.position.posX, 0, static_cast<int>(a_displaySize.x), "Pos X %d");
+            FullSlider("##etPosY", &a_values.position.posY, 0, static_cast<int>(a_displaySize.y), "Pos Y %d");
+            ImGui::TextDisabled("Or drag the band in Settings during a fight.");
+
+            ImGui::Spacing();
+            ImGui::TextDisabled("Show");
+            const SettingsWidgets::CheckItem items[] = {
+                { "All Enemies##et",         &a_values.showOthers, "Off shows only the boss or the enemy leading the fight." },
+                { "Effects##et",            &a_values.showEffects },
+                { "Health Numbers##et",      &a_values.showHealthText },
+                { "Magicka and Stamina##et", &a_values.showResources },
+                { "Portrait##et",            &a_values.showPortrait },
+                { "Weak and Resist##et",     &a_values.showResists },
+            };
+            SettingsWidgets::CheckboxGrid(items, static_cast<int>(std::size(items)));
+            ImGui::Spacing();
+        }
+
+        void LayoutPart(EnemyTargetSettings::Values& a_values)
+        {
+            PartHeader part{"Layout", "ETLayout", true};
+            if (!part.open) return;
+            int pick = a_values.position.growUp ? 1 : 0;
+            if (SettingsWidgets::SegmentedPicker("Anchor##et", &pick, kGrowLabels, 2) && (pick == 1) != a_values.position.growUp) {
+                a_values.position.growUp = pick == 1;
+                EnemyTargetFrame::KeepPlaceOnAnchorChange();
+            }
+            FullSlider("##etScale", &a_values.scale, 50, 200, "Scale %d%%");
+            ImGui::Spacing();
+        }
+
+        void HealthBarPart(EnemyTargetSettings::Values& a_values)
+        {
+            PartHeader part{"Health Bar", "ETHealthBar", true};
+            if (!part.open) return;
             bool textured = a_values.barStyle >= 0;
             if (ImGui::Checkbox("Textured##etBar", &textured)) a_values.barStyle = textured ? 0 : -1;
             if (textured) {
@@ -32,34 +69,26 @@ namespace ImGuiRenderer::SettingsUI {
             }
             static constexpr ImGuiColorEditFlags kArgb = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_AlphaPreview;
             ImVec4 color = ColorUtils::ArgbToVec4(a_values.healthColor);
-            if (ImGui::ColorEdit4("Color##etBar", reinterpret_cast<float*>(&color), kArgb))
+            if (ImGui::ColorEdit4("Health##etBar", reinterpret_cast<float*>(&color), kArgb))
                 a_values.healthColor = ColorUtils::Vec4ToArgb(color);
+            ImGui::Spacing();
         }
 
-        void RenderShow(EnemyTargetSettings::Values& a_values)
+        void EffectsPart(EnemyTargetSettings::Values& a_values)
         {
-            ImGui::TextDisabled("Show");
-            const SettingsWidgets::CheckItem items[] = {
-                { "Other Enemies##et", &a_values.showOthers, "The rest of the fight in small cards on both sides of the boss or your target." },
-                { "Portrait##et", &a_values.showPortrait },
-                { "Health Numbers##et", &a_values.showHealthText },
-                { "Magicka and Stamina##et", &a_values.showResources },
-                { "Weak and Resist##et", &a_values.showResists, "Damage types the enemy is weak to or resists." },
-                { "Effects##et", &a_values.showEffects },
-            };
-            SettingsWidgets::CheckboxGrid(items, static_cast<int>(std::size(items)));
-            if (a_values.showEffects) {
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                ImGui::SliderInt("##etMaxEffects", &a_values.maxEffects, 1, 8, "Max Effects %d");
+            PartHeader part{"Effects", "ETEffects", a_values.showEffects};
+            if (!part.open) return;
+            FullSlider("##etMaxEffects", &a_values.maxEffects, 1, 8, "Max Effects %d");
+            ImGui::Spacing();
             }
-        }
 
-        void RenderPosition(EnemyTargetSettings::Values& a_values)
+        void SideEnemiesPart(EnemyTargetSettings::Values& a_values)
         {
-            ImGui::TextDisabled("Position");
-            ImGui::TextWrapped("Open Settings during a fight to drag the Enemy HUD. Anchor is the edge it grows from.");
-            int pick = a_values.position.growUp ? 1 : 0;
-            if (SettingsWidgets::SegmentedPicker("Anchor##et", &pick, kGrowLabels, 2)) a_values.position.growUp = pick == 1;
+            PartHeader part{"Side Enemies", "ETOthers", a_values.showOthers};
+            if (!part.open) return;
+            FullSlider("##etTilesPerSide", &a_values.tilesPerSide, 1, 12, "Enemies Per Side %d");
+            FullSlider("##etTileGap", &a_values.tileGap, 0, 40, "Spacing %d px");
+            ImGui::Spacing();
         }
     }
 
@@ -79,13 +108,16 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::Spacing();
 
         auto& values = EnemyTargetSettings::Get();
-        RenderGeneral(values);
+        ImGui::Checkbox("Enable Enemy HUD##et", &values.enabled);
+        if (values.enabled) {
         ImGui::Spacing();
-        RenderHealthBar(values);
+            GeneralPart(values, ImGui::GetIO().DisplaySize);
+            LayoutPart(values);
+            HealthBarPart(values);
+            EffectsPart(values);
+            SideEnemiesPart(values);
+        }
         ImGui::Spacing();
-        RenderShow(values);
-        ImGui::Spacing();
-        RenderPosition(values);
 
         ImGui::Unindent(10);
     }

@@ -3,13 +3,174 @@
 #include "../../includes/Settings.h"
 #include "../../includes/BackgroundManager.h"
 #include "../../includes/Utils/ColorUtils.h"
+#include "../../includes/Utils/SettingsWidgets.h"
 #include <imgui.h>
+
+#include <cmath>
 
 namespace ImGuiRenderer {
     void RenderBackgroundPicker(const char* popupId, int& currentIndex, BackgroundManager::Type type);
 }
 
 namespace ImGuiRenderer::SettingsUI {
+
+    using SettingsWidgets::PartHeader;
+
+    static void RgbField(const char* label, std::int32_t* rgb)
+    {
+        ImVec4 c = ColorUtils::RgbToVec4(static_cast<std::uint32_t>(*rgb));
+        if (ImGui::ColorEdit3(label, &c.x, ImGuiColorEditFlags_NoInputs))
+            *rgb = static_cast<std::int32_t>(ColorUtils::Vec4ToRgb(c));
+    }
+
+    static void PercentSlider(const char* id, float* value, int minPercent, int maxPercent, const char* format)
+    {
+        int percent = static_cast<int>(std::lround(*value * 100.0f));
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::SliderInt(id, &percent, minPercent, maxPercent, format))
+            *value = static_cast<float>(percent) / 100.0f;
+    }
+
+    static void BehaviorRows(Settings* settings)
+    {
+        ImGui::Checkbox("Inspect Prompt##ICShowHint", &settings->icShowInspectHint);
+        if (settings->icShowInspectHint) {
+            const SettingsWidgets::CheckItem hintItems[] = {
+                { "In Combat Too##ICHintInCombat",     &settings->icHintInCombat },
+                { "Non-Hostile Too##ICHintNonHostile", &settings->icHintNonHostile },
+            };
+            ImGui::Indent(20);
+            SettingsWidgets::CheckboxGrid(hintItems, IM_ARRAYSIZE(hintItems));
+            ImGui::Unindent(20);
+        }
+        ImGui::Checkbox("Inspecting Marker##ICShowMarker", &settings->icShowInspectingMarker);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("A gem over the head of whoever the card shows, tinted by your relation to them.");
+
+        bool requireAlteration = settings->requireAlteration != 0;
+        if (ImGui::Checkbox("Require Alteration##ICReqAlt", &requireAlteration))
+            settings->requireAlteration = requireAlteration ? 1 : 0;
+        if (requireAlteration) {
+            ImGui::Indent(20);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderInt("##ICReqAltLevel", &settings->requiredAlterationLevel, 0, 100, "Required Level %d");
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderFloat("##ICMagickaDrain", &settings->magickaDrainPerSecond, 0.0f, 10.0f,
+                               settings->magickaDrainPerSecond <= 0.0f ? "Magicka Drain Off" : "Magicka Drain %.1f per second");
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextDisabled("Alteration 15 shows base stats, 25 traits, 35 resistances and Know Your Enemy, 50 the relationship, 60 gold.");
+            ImGui::PopTextWrapPos();
+            ImGui::Unindent(20);
+        }
+    }
+
+    static void GeneralPart(Settings* settings, const ImVec2& displaySize)
+    {
+        PartHeader part{"General", "ICGeneral", true};
+        if (!part.open) return;
+        static const char* const kLayouts[] = { "Default", "Compact" };
+        SettingsWidgets::SegmentedPicker("Card Layout##ICCardLayout", &settings->icCardLayout, kLayouts, 2);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICPosX", &settings->inspectCardPosX, -1, static_cast<int>(displaySize.x),
+                         settings->inspectCardPosX < 0 ? "Pos X Center" : "Pos X %d");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICPosY", &settings->inspectCardPosY, -1, static_cast<int>(displaySize.y),
+                         settings->inspectCardPosY < 0 ? "Pos Y Center" : "Pos Y %d");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICLookAtRange", &settings->icLookAtRange, 2000, 10000, "Look-at Range %d units");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("How far past the crosshair the Inspect key finds an actor.");
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("Show");
+        const SettingsWidgets::CheckItem showItems[] = {
+            { "Creature Badges##IC", &settings->icShowCreatureTypeBadges,
+              "Type and trait badges like Animal, Undead, Skeleton at Alteration 25+.\nWorks without KYE2 using vanilla actor keywords." },
+            { "KYE Resistances##IC", &settings->icShowKYEResists,
+              "Weak and Resistant breakdown for weapon and magic types at Alteration 35+.\nHidden if Know Your Enemy 2 is not installed." },
+            { "Gold##IC", &settings->icShowGold,
+              "Footer with carried gold, a merchant's shop purse and the gold an enemy can drop, at Alteration 60+." },
+        };
+        const int showCount = settings->icCardLayout == 1 ? IM_ARRAYSIZE(showItems) : IM_ARRAYSIZE(showItems) - 1;
+        SettingsWidgets::CheckboxGrid(showItems, showCount);
+        ImGui::Spacing();
+    }
+
+    static void BackgroundPart(Settings* settings)
+    {
+        PartHeader part{"Background", "ICBackground", true};
+        if (!part.open) return;
+        ImGui::Checkbox("Custom BG##IC", &settings->icUseCustomBackground);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Use a background image instead of a solid color.");
+        if (settings->icUseCustomBackground) {
+            ImGui::SameLine();
+            RenderBackgroundPicker("ICPickerPopup", settings->icBackgroundIndex, BackgroundManager::Type::Inspectcard);
+        } else {
+            RgbField("Color##ICBgColor", &settings->inspectCardBgColor);
+            PercentSlider("##ICBgOpacity", &settings->inspectCardBgOpacity, 0, 100, "Opacity %d%%");
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderInt("##ICBgRounding", &settings->icBgRounding, 0, 20,
+                             settings->icBgRounding == 0 ? "Corner Radius Square" : "Corner Radius %d px");
+        }
+        ImGui::Spacing();
+    }
+
+    static void TextPart(Settings* settings)
+    {
+        PartHeader part{"Name and Text", "ICText", true};
+        if (!part.open) return;
+        ImVec4 c = ColorUtils::RgbToVec4(settings->inspectCardNameColor);
+        if (ImGui::ColorEdit3("Name Color##ICNameColor", &c.x, ImGuiColorEditFlags_NoInputs))
+            settings->inspectCardNameColor = ColorUtils::Vec4ToRgb(c);
+        PercentSlider("##ICNameScale", &settings->inspectCardFontScale, 50, 200, "Name Scale %d%%");
+        PercentSlider("##ICBodyScale", &settings->icBodyFontScale, 50, 200, "Body Scale %d%%");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Level and race, relationship, bar text, armor rating, resistances.");
+        ImGui::Spacing();
+    }
+
+    static void BarsPart(Settings* settings)
+    {
+        PartHeader part{"Bars", "ICBars", true};
+        if (!part.open) return;
+        RgbField("Health##ICHealth", &settings->inspectCardHealthColor);
+        ImGui::SameLine();
+        RgbField("Magicka##ICMagicka", &settings->inspectCardMagickaColor);
+        ImGui::SameLine();
+        RgbField("Stamina##ICStamina", &settings->inspectCardStaminaColor);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICBarWidth", &settings->inspectCardBarWidth, 150, 400, "Bar Width %d px");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICBarHeight", &settings->inspectCardBarHeight, 8, 30, "Bar Height %d px");
+        if (settings->inspectCardBarBorderWidth > 0) {
+            const float swatchW = ImGui::GetFrameHeight();
+            float sliderW = ImGui::GetContentRegionAvail().x - swatchW - ImGui::GetStyle().ItemSpacing.x;
+            ImGui::SetNextItemWidth(sliderW < 80.0f ? 80.0f : sliderW);
+        } else {
+            ImGui::SetNextItemWidth(-FLT_MIN);
+        }
+        ImGui::SliderInt("##ICBorderWidth", &settings->inspectCardBarBorderWidth, 0, 3,
+                         settings->inspectCardBarBorderWidth == 0 ? "Border Off" : "Border Width %d px");
+        if (settings->inspectCardBarBorderWidth > 0) {
+            ImGui::SameLine();
+            ImVec4 c = ColorUtils::RgbToVec4(settings->inspectCardBarBorderColor);
+            if (ImGui::ColorEdit3("##ICBorderColor", &c.x, ImGuiColorEditFlags_NoInputs))
+                settings->inspectCardBarBorderColor = ColorUtils::Vec4ToRgb(c);
+        }
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICStatIconSize", &settings->inspectCardIconSize, 12, 64, "Stat Icon %d px");
+        ImGui::Spacing();
+    }
+
+    static void ResistancesPart(Settings* settings)
+    {
+        PartHeader part{"Resistances", "ICResists", true};
+        if (!part.open) return;
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICResistIconSize", &settings->inspectCardResistIconSize, 12, 64, "Resist Icon %d px");
+        ImGui::Spacing();
+    }
 
     void RenderInspectCardSection(Settings* settings, const ImVec2& displaySize)
     {
@@ -27,143 +188,14 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::Indent(10);
 
         ImGui::Spacing();
-        ImGui::TextDisabled("Layout");
+
+        BehaviorRows(settings);
         ImGui::Spacing();
-
-        ImGui::SetNextItemWidth(-200);
-        ImGui::SliderInt("X Position##ICPosX", &settings->inspectCardPosX, -1, static_cast<int>(displaySize.x), "%d");
-        ImGui::SetNextItemWidth(-200);
-        ImGui::SliderInt("Y Position##ICPosY", &settings->inspectCardPosY, -1, static_cast<int>(displaySize.y), "%d");
-
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::TextDisabled("Background");
-        ImGui::Spacing();
-
-        ImGui::Checkbox("Custom BG##IC", &settings->icUseCustomBackground);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Enable/disable custom background");
-        if (settings->icUseCustomBackground) {
-            ImGui::SameLine();
-            RenderBackgroundPicker("ICPickerPopup", settings->icBackgroundIndex, BackgroundManager::Type::Inspectcard);
-        } else {
-            ImVec4 bgCol = ColorUtils::RgbToVec4(settings->inspectCardBgColor);
-            if (ImGui::ColorEdit3("##ICBgColor", &bgCol.x, ImGuiColorEditFlags_NoInputs))
-                settings->inspectCardBgColor = ColorUtils::Vec4ToRgb(bgCol);
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(150);
-            ImGui::SliderFloat("Opacity##IC", &settings->inspectCardBgOpacity, 0.0f, 1.0f, "Opacity %.2f");
-        }
-
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::TextDisabled("Bars");
-        ImGui::Spacing();
-
-        if (ImGui::BeginTable("##ICBarsTable", 2, ImGuiTableFlags_SizingStretchProp)) {
-            ImGui::TableSetupColumn("##BarsCol0", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-            ImGui::TableSetupColumn("##BarsCol1", ImGuiTableColumnFlags_WidthStretch, 0.6f);
-            ImGui::TableNextRow();
-            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(255, 255, 255, 12));
-            ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Colors");
-            ImGui::TableSetColumnIndex(1); ImGui::TextDisabled("Size / Styles");
-
-            ImGui::TableNextRow();
-
-            ImGui::TableSetColumnIndex(0);
-            {
-                ImVec4 col = ColorUtils::RgbToVec4(settings->inspectCardHealthColor);
-                if (ImGui::ColorEdit3("##ICHealth", (float*)&col, ImGuiColorEditFlags_NoInputs))
-                    settings->inspectCardHealthColor = ColorUtils::Vec4ToRgb(col);
-                ImGui::SameLine(); ImGui::TextUnformatted("Health");
-            }
-            {
-                ImVec4 col = ColorUtils::RgbToVec4(settings->inspectCardStaminaColor);
-                if (ImGui::ColorEdit3("##ICStamina", (float*)&col, ImGuiColorEditFlags_NoInputs))
-                    settings->inspectCardStaminaColor = ColorUtils::Vec4ToRgb(col);
-                ImGui::SameLine(); ImGui::TextUnformatted("Stamina");
-            }
-            {
-                ImVec4 col = ColorUtils::RgbToVec4(settings->inspectCardMagickaColor);
-                if (ImGui::ColorEdit3("##ICMagicka", (float*)&col, ImGuiColorEditFlags_NoInputs))
-                    settings->inspectCardMagickaColor = ColorUtils::Vec4ToRgb(col);
-                ImGui::SameLine(); ImGui::TextUnformatted("Magicka");
-            }
-            {
-                ImVec4 col = ColorUtils::RgbToVec4(settings->inspectCardBarBorderColor);
-                if (ImGui::ColorEdit3("##ICBorderColor", &col.x, ImGuiColorEditFlags_NoInputs))
-                    settings->inspectCardBarBorderColor = ColorUtils::Vec4ToRgb(col);
-                ImGui::SameLine(); ImGui::TextUnformatted("Border Color");
-            }
-
-            ImGui::TableSetColumnIndex(1);
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##ICBarWidth", &settings->inspectCardBarWidth, 150, 400, "Bar Width %d");
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##ICBarHeight", &settings->inspectCardBarHeight, 8, 30, "Bar Height %d");
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##ICBorderWidth", &settings->inspectCardBarBorderWidth, 0, 3, "Border Width %d");
-
-            ImGui::EndTable();
-        }
-
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::TextDisabled("Text & Icons");
-        ImGui::Spacing();
-
-        if (ImGui::BeginTable("##ICTextTable", 2, ImGuiTableFlags_SizingStretchProp)) {
-            ImGui::TableSetupColumn("##TextCol0", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-            ImGui::TableSetupColumn("##TextCol1", ImGuiTableColumnFlags_WidthStretch, 0.6f);
-            ImGui::TableNextRow();
-            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(255, 255, 255, 12));
-            ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Colors");
-            ImGui::TableSetColumnIndex(1); ImGui::TextDisabled("Size / Styles");
-
-            ImGui::TableNextRow();
-
-            ImGui::TableSetColumnIndex(0);
-            {
-                ImVec4 col = ColorUtils::RgbToVec4(settings->inspectCardNameColor);
-                if (ImGui::ColorEdit3("##ICNameColor", &col.x, ImGuiColorEditFlags_NoInputs))
-                    settings->inspectCardNameColor = ColorUtils::Vec4ToRgb(col);
-                ImGui::SameLine(); ImGui::TextUnformatted("Name Color");
-            }
-
-            ImGui::TableSetColumnIndex(1);
-            {
-                int v = static_cast<int>(settings->inspectCardFontScale * 100);
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                if (ImGui::SliderInt("##ICNameScale", &v, 50, 200, "Name Scale %d%%"))
-                    settings->inspectCardFontScale = static_cast<float>(v) / 100.0f;
-            }
-            {
-                int v = static_cast<int>(settings->icBodyFontScale * 100);
-                ImGui::SetNextItemWidth(-FLT_MIN);
-                if (ImGui::SliderInt("##ICBodyScale", &v, 50, 200, "Body Scale %d%%"))
-                    settings->icBodyFontScale = static_cast<float>(v) / 100.0f;
-                if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Body text: level/race, relationship, bar text, armor rating, resistances");
-            }
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##ICStatIconSize", &settings->inspectCardIconSize, 12, 64, "Stat Icon %dpx");
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##ICResistIconSize", &settings->inspectCardResistIconSize, 12, 64, "Resist Icon %dpx");
-
-            ImGui::EndTable();
-        }
-
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::TextDisabled("Know Your Enemy 2");
-        ImGui::Spacing();
-
-        ImGui::Checkbox("Creature Type Badges##IC", &settings->icShowCreatureTypeBadges);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Type/trait pills (Animal, Undead, Skeleton...) at Alteration 15+.\nWorks without KYE2 using vanilla actor keywords.");
-        ImGui::Checkbox("KYE2 Resistances##IC", &settings->icShowKYEResists);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Weak/Resistant breakdown for weapon & magic types at Alteration 35+.\nHidden if Know Your Enemy 2 is not installed.");
+        GeneralPart(settings, displaySize);
+        BackgroundPart(settings);
+        TextPart(settings);
+        BarsPart(settings);
+        ResistancesPart(settings);
 
         ImGui::Unindent(10);
     }

@@ -67,10 +67,13 @@ namespace PlayerHUDResistancesPresets
 
     inline void ApplyCompact(Settings& s)
     {
+        s.prStyle          = 1;
         s.prLayout         = 0;
         s.prIconSize       = 22;
-        s.prFontScale      = 0.70f;
+        s.prFontScale      = 0.75f;
         s.prSpacing        = 6;
+        s.prValueOffsetX   = -2;
+        s.prValueOffsetY   = -4;
         s.prRibbonColor    = 0x00000000;
         s.prBgTintEnabled  = true;
         s.prBgTintOpacity  = 0;
@@ -183,6 +186,9 @@ namespace PlayerHUDResistancesPresets
 
     inline void ApplyPreset(Settings& s, std::size_t index)
     {
+        s.prStyle        = 0;
+        s.prValueOffsetX = 0;
+        s.prValueOffsetY = 0;
         switch (index) {
         case 0:  ApplyDefault(s); break;
         case 1:  ApplyCompact(s); break;
