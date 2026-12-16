@@ -120,6 +120,7 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 2.0.17 SOURCES
     src/Utils/FollowerCombatHold.cpp
     src/Utils/HudPanel.cpp
     src/Utils/EnemyKind.cpp
+    src/Utils/ResistVerdicts.cpp
     src/Utils/VanillaEnemyBar.cpp
     src/ImGui/EnemyTargetSettings.cpp
     src/ImGui/EnemyTargetData.cpp

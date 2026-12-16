@@ -66,6 +66,7 @@ namespace EnemyTargetSettings {
         values.showPortrait = ReadBool(L"ShowPortrait", values.showPortrait);
         values.showResources = ReadBool(L"ShowResources", values.showResources);
         values.showResists = ReadBool(L"ShowResists", values.showResists);
+        values.showFocusMarker = ReadBool(L"ShowFocusMarker", values.showFocusMarker);
         values.showEffects = ReadBool(L"ShowEffects", values.showEffects);
         values.maxEffects = ReadInt(L"MaxEffects", values.maxEffects);
         values.position.posX = ReadInt(L"PosX", values.position.posX);
@@ -87,6 +88,7 @@ namespace EnemyTargetSettings {
         WriteBool(L"ShowPortrait", values.showPortrait);
         WriteBool(L"ShowResources", values.showResources);
         WriteBool(L"ShowResists", values.showResists);
+        WriteBool(L"ShowFocusMarker", values.showFocusMarker);
         WriteBool(L"ShowEffects", values.showEffects);
         WriteInt(L"MaxEffects", values.maxEffects);
         WriteInt(L"PosX", values.position.posX);

@@ -246,19 +246,33 @@ namespace EnemyTargetFrame {
         }
 
         namespace Resists {
+            constexpr std::size_t kMaxWeak = 2;
+            constexpr std::size_t kMaxMajor = 2;
+
+            std::vector<std::string> s_plates;
+
+            std::string PlateText(const ResistVerdicts::Verdict& a_verdict, bool a_weak)
+            {
+                if (a_verdict.hasPercent) return std::to_string(std::lround(a_verdict.percent)) + "%";
+                return a_weak ? "Weak" : "High";
+            }
             std::vector<HudItem::Content> Items(const Context& a_context)
             {
-                using EnemyTargetData::ResistTier;
+                const auto summary = ResistVerdicts::Summary(a_context.data.resists, kMaxWeak, kMaxMajor);
+                s_plates.clear();
+                s_plates.reserve(summary.weak.size() + summary.resists.size());
                 std::vector<HudItem::Content> items;
-                for (const auto& resist : a_context.data.resists) {
-                    if (resist.tier == ResistTier::None) continue;
+                auto add = [&](const ResistVerdicts::Verdict& a_verdict, bool a_weak) {
+                    s_plates.push_back(PlateText(a_verdict, a_weak));
                     HudItem::Content item;
-                    item.icon = reinterpret_cast<ImTextureID>(TextureManager::GetPartyIcon(resist.icon));
-                    item.value = resist.plate.c_str();
-                    if (resist.tier == ResistTier::Weak) item.status = HudItem::Status::Warning;
-                    if (resist.tier == ResistTier::Immune) item.alpha = 0.55f;
+                    item.icon = reinterpret_cast<ImTextureID>(TextureManager::GetPartyIcon(a_verdict.icon));
+                    item.value = s_plates.back().c_str();
+                    if (a_weak) item.status = HudItem::Status::Warning;
+                    if (a_verdict.strength == ResistVerdicts::Strength::Immune) item.alpha = 0.55f;
                     items.push_back(item);
-                }
+                };
+                for (const auto& verdict : summary.weak) add(verdict, true);
+                for (const auto& verdict : summary.resists) add(verdict, false);
                 return items;
             }
 

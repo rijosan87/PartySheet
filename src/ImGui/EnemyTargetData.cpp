@@ -3,6 +3,7 @@
 #include "../../includes/Utils/CombatTarget.h"
 #include "../../includes/Utils/EnemyList.h"
 #include "../../includes/Utils/EffectIconRenderer.h"
+#include "../../includes/Utils/ResistVerdicts.h"
 
 #include <SKSE/SKSE.h>
 
@@ -41,32 +42,10 @@ namespace EnemyTargetData {
             Clock::time_point   last{};
             std::string         typeName;
             std::string         traitLine;
-            std::vector<Resist> resists;
+            ResistVerdicts::Verdicts resists;
         };
         SlowCache s_slowTarget;
         SlowCache s_slowLead;
-
-        struct ResistAV {
-            RE::ActorValue av;
-            const char*    icon;
-        };
-        constexpr ResistAV kResistAVs[] = {
-            { RE::ActorValue::kResistFire, "fire" },
-            { RE::ActorValue::kResistFrost, "frost" },
-            { RE::ActorValue::kResistShock, "shock" },
-            { RE::ActorValue::kPoisonResist, "poison" },
-            { RE::ActorValue::kResistMagic, "magic" },
-        };
-
-        struct KyeIcon {
-            const char* label;
-            const char* icon;
-        };
-        constexpr KyeIcon kKyeIcons[] = {
-            { "Blade", "sword" }, { "Blunt", "mace" }, { "Axe", "axe" }, { "Bow", "bow" },
-            { "Crossbow", "crossbow" }, { "Fist", "unarmed" }, { "Bash", "shield" }, { "Sneak", "sneak" },
-            { "Drain", "absorb" }, { "Illusion", "illusion" }, { "Sun", "sun" },
-        };
 
         Vital ReadVital(RE::Actor* a_actor, RE::ActorValue a_av)
         {
@@ -77,42 +56,6 @@ namespace EnemyTargetData {
                         a_actor->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kTemporary, a_av);
             vital.current = owner->GetActorValue(a_av);
             return vital;
-        }
-
-        Resist ResistFromValue(const char* a_icon, float a_percent)
-        {
-            Resist resist{ a_icon, {}, ResistTier::None };
-            const int rounded = static_cast<int>(std::lround(a_percent));
-            if (rounded == 0) return resist;
-            resist.plate = std::to_string(rounded) + "%";
-            resist.tier = rounded < 0 ? ResistTier::Weak : (rounded >= 100 ? ResistTier::Immune : ResistTier::Resist);
-            return resist;
-        }
-
-        const char* KyeIconFor(const std::string& a_label)
-        {
-            for (const auto& entry : kKyeIcons)
-                if (a_label == entry.label) return entry.icon;
-            return nullptr;
-        }
-
-        std::vector<Resist> ReadResists(RE::Actor* a_actor)
-        {
-            std::vector<Resist> resists;
-            auto* owner = a_actor->AsActorValueOwner();
-            for (const auto& entry : kResistAVs)
-                resists.push_back(ResistFromValue(entry.icon, owner->GetActorValue(entry.av)));
-
-            for (const auto& kye : InspectCardKYE::GetResists(a_actor)) {
-                const char* icon = KyeIconFor(kye.label);
-                if (!icon) continue;
-                switch (kye.tier) {
-                case InspectCardKYE::ResistTier::Weak:            resists.push_back({ icon, "Weak", ResistTier::Weak }); break;
-                case InspectCardKYE::ResistTier::Resistant:       resists.push_back({ icon, "Res", ResistTier::Resist }); break;
-                case InspectCardKYE::ResistTier::HighlyResistant: resists.push_back({ icon, "High", ResistTier::Immune }); break;
-                }
-            }
-            return resists;
         }
 
         void ReadTypeLine(RE::Actor* a_actor, const std::string& a_race, std::string& a_type, std::string& a_traits)
@@ -149,7 +92,7 @@ namespace EnemyTargetData {
                 cache.formID = snapshot.formID;
                 cache.last = now;
                 ReadTypeLine(a_actor, snapshot.raceName, cache.typeName, cache.traitLine);
-                cache.resists = ReadResists(a_actor);
+                cache.resists = ResistVerdicts::Collect(a_actor, true);
             }
             snapshot.typeName = cache.typeName;
             snapshot.traitLine = cache.traitLine;

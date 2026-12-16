@@ -27,6 +27,7 @@ namespace EnemyTargetSettings {
         bool          showResources = true;
         bool          showResists = true;
         bool          showEffects = true;
+        bool          showFocusMarker = true;
         std::int32_t  maxEffects = 5;
 
         BandPosition  position{};

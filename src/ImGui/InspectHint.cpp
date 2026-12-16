@@ -1,5 +1,7 @@
 #include "../../includes/ImGui/InspectHint.h"
 #include "../../includes/ImGui/InspectCard.h"
+#include "../../includes/ImGui/EnemyTargetData.h"
+#include "../../includes/ImGui/EnemyTargetSettings.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/Utils/EnemyScan.h"
 #include "../../includes/Utils/HudItem.h"
@@ -145,12 +147,19 @@ namespace InspectHint {
             ImVec2 markSpot;
             bool markOnScreen = false;
             std::uint32_t markColor = 0;
-            if (settings && settings->icShowInspectingMarker && InspectCard::IsVisible()) {
-                if (auto* cardActor = InspectCard::GetTargetActor(); cardActor && !cardActor->IsDead()) {
-                    marked = cardActor->GetHandle();
-                    markOnScreen = ProjectHeadSpot(cardActor, markSpot);
-                    markColor = InspectCard::MarkerColor(cardActor);
+            RE::Actor* markActor = nullptr;
+            RE::NiPointer<RE::Actor> focusHold;
+            if (InspectCard::IsVisible()) {
+                if (settings && settings->icShowInspectingMarker) markActor = InspectCard::GetTargetActor();
+            } else if (const auto& enemyHud = EnemyTargetSettings::Get(); enemyHud.enabled && enemyHud.showFocusMarker) {
+                focusHold = EnemyTargetData::GetTarget().handle.get();
+                markActor = focusHold.get();
+                if (markActor && markActor->GetHandle() == target) markActor = nullptr;
                 }
+            if (markActor && !markActor->IsDead()) {
+                marked = markActor->GetHandle();
+                markOnScreen = ProjectHeadSpot(markActor, markSpot);
+                markColor = InspectCard::MarkerColor(markActor);
             }
 
             std::lock_guard lk(s_lock);

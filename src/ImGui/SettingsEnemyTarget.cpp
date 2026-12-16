@@ -35,6 +35,7 @@ namespace ImGuiRenderer::SettingsUI {
             const SettingsWidgets::CheckItem items[] = {
                 { "All Enemies##et",         &a_values.showOthers, "Off shows only the boss or the enemy leading the fight." },
                 { "Effects##et",            &a_values.showEffects },
+                { "Focus Marker##et",        &a_values.showFocusMarker, "The Inspect gem over the enemy the HUD has in focus." },
                 { "Health Numbers##et",      &a_values.showHealthText },
                 { "Magicka and Stamina##et", &a_values.showResources },
                 { "Portrait##et",            &a_values.showPortrait },

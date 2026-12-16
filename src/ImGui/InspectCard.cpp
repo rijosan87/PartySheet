@@ -1,6 +1,7 @@
 #include "../includes/ImGui/InspectCard.h"
 #include "../includes/ImGui/InspectCardKYE.h"
 #include "../includes/ImGui/InspectCardGold.h"
+#include "../includes/Utils/ResistVerdicts.h"
 #include "../includes/ImGui/InspectHint.h"
 #include "../includes/UIAnimation.h"
 #include "../includes/ImGui/Renderer.h"
@@ -151,89 +152,6 @@ namespace InspectCard {
         HUDDraw::DrawFadeRule(ImGui::GetWindowDrawList(), p.x, p.x + width, p.y, IM_COL32(255, 255, 255, 70));
         ImGui::Dummy(ImVec2(width, 1.0f));
         ImGui::Spacing();
-    }
-
-    enum class Verdict { Weak, Resists, Normal };
-
-    struct VerdictIcon {
-        const char* icon;
-        ImU32 color;
-        const char* nameKey;
-        std::string name{};
-        float percent = 0.0f;
-        bool hasPercent = false;
-        bool high = false;
-    };
-
-    static Verdict VerdictFromPercent(float percent) {
-        if (percent <= -5.0f) return Verdict::Weak;
-        if (percent < 5.0f) return Verdict::Normal;
-        return Verdict::Resists;
-    }
-
-    struct KyeVerdictSlot { const char* label; VerdictIcon icon; };
-    static constexpr ImU32 kWeaponTint = IM_COL32(236, 224, 196, 255);
-    static const KyeVerdictSlot kKyeVerdictSlots[] = {
-        { "Blade",    { "sword",    kWeaponTint, nullptr } },
-        { "Blunt",    { "mace",     kWeaponTint, nullptr } },
-        { "Axe",      { "axe",      kWeaponTint, nullptr } },
-        { "Bow",      { "bow",      kWeaponTint, nullptr } },
-        { "Crossbow", { "crossbow", kWeaponTint, nullptr } },
-        { "Fist",     { "unarmed",  kWeaponTint, nullptr } },
-        { "Bash",     { "shield",   kWeaponTint, "KnowYourEnemy.Bash" } },
-        { "Sneak",    { "sneak",    kWeaponTint, "KnowYourEnemy.Sneak" } },
-        { "Drain",    { "absorb",   IM_COL32(224, 96, 122, 255),  "KnowYourEnemy.Drain" } },
-        { "Illusion", { "illusion", IM_COL32(180, 156, 255, 255), "KnowYourEnemy.Illusion" } },
-        { "Sun",      { "sun",      IM_COL32(255, 214, 110, 255), "KnowYourEnemy.Sun" } },
-    };
-
-    struct VerdictRows {
-        std::vector<VerdictIcon> weak;
-        std::vector<VerdictIcon> resists;
-    };
-
-    static VerdictRows CollectVerdicts(RE::Actor* actor, const ActorStats& stats, bool withKye) {
-        VerdictRows rows;
-        auto add = [&](Verdict v, const VerdictIcon& icon) {
-            if (v == Verdict::Weak) rows.weak.push_back(icon);
-            if (v == Verdict::Resists) rows.resists.push_back(icon);
-        };
-        auto addElement = [&](float percent, const char* icon, ImU32 color, const char* nameKey, const char* labelKey) {
-            add(VerdictFromPercent(percent), { icon, color, nameKey, LocalizationManager::Get(labelKey), percent, true, percent >= 50.0f });
-        };
-        addElement(stats.resistFire,    "fire",    IM_COL32(255, 100, 50, 255),  nullptr, "Resistances.Fire");
-        addElement(stats.resistFrost,   "frost",   IM_COL32(80, 180, 255, 255),  nullptr, "Resistances.Frost");
-        addElement(stats.resistShock,   "shock",   IM_COL32(255, 230, 80, 255),  nullptr, "Resistances.Shock");
-        addElement(stats.resistPoison,  "poison",  IM_COL32(100, 220, 100, 255), nullptr, "Resistances.Poison");
-        addElement(stats.resistDisease, "disease", IM_COL32(200, 160, 120, 255), nullptr, "Resistances.Disease");
-        addElement(stats.resistMagic,   "magic",   IM_COL32(180, 100, 255, 255), "Resistances.Magic", "Resistances.Magic");
-
-        if (withKye) {
-            using Tier = InspectCardKYE::ResistTier;
-            for (const auto& entry : InspectCardKYE::GetResists(actor)) {
-                for (const auto& slot : kKyeVerdictSlots) {
-                    if (entry.label != slot.label) continue;
-                    VerdictIcon icon = slot.icon;
-                    icon.name = LocalizationManager::Get("KnowYourEnemy." + entry.label);
-                    icon.high = entry.tier == Tier::HighlyResistant;
-                    if (entry.damageTaken >= 0.0f) {
-                        icon.percent = (1.0f - entry.damageTaken) * 100.0f;
-                        icon.hasPercent = true;
-                    }
-                    add(entry.tier == Tier::Weak ? Verdict::Weak : Verdict::Resists, icon);
-                }
-            }
-        }
-
-        auto byStrength = [](float sign) {
-            return [sign](const VerdictIcon& a, const VerdictIcon& b) {
-                if (a.hasPercent != b.hasPercent) return a.hasPercent;
-                return a.percent * sign > b.percent * sign;
-            };
-        };
-        std::stable_sort(rows.weak.begin(), rows.weak.end(), byStrength(-1.0f));
-        std::stable_sort(rows.resists.begin(), rows.resists.end(), byStrength(1.0f));
-        return rows;
     }
 
     static void DrawUnknownResists(float scale, float iconSize) {
@@ -955,7 +873,7 @@ namespace InspectCard {
         ImGui::Dummy(ImVec2(w, hpH + rowGap + thinH));
     }
 
-    static float DrawWeakColumn(ImVec2 origin, float width, const std::vector<VerdictIcon>& icons, float scale, float iconSize) {
+    static float DrawWeakColumn(ImVec2 origin, float width, const std::vector<ResistVerdicts::Verdict>& icons, float scale, float iconSize) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImFont* font = ImGui::GetFont();
         const float fontSize = ImGui::GetFontSize();
@@ -970,11 +888,11 @@ namespace InspectCard {
             const float iconX = origin.x + 4.0f * scale;
             const float iconY = y + (rowH - iconSize) * 0.5f;
             if (auto* tex = TextureManager::GetPartyIcon(icon.icon))
-                dl->AddImage((ImTextureID)tex, ImVec2(iconX, iconY), ImVec2(iconX + iconSize, iconY + iconSize), ImVec2(0, 0), ImVec2(1, 1), icon.color);
+                dl->AddImage((ImTextureID)tex, ImVec2(iconX, iconY), ImVec2(iconX + iconSize, iconY + iconSize), ImVec2(0, 0), ImVec2(1, 1), icon.tint);
 
             const float textX = iconX + iconSize + 6.0f * scale;
             const float textY = y + (rowH - textH) * 0.5f;
-            DrawShadowText(dl, font, fontSize, ImVec2(textX, textY), IM_COL32(235, 235, 235, 255), icon.name.c_str());
+            DrawShadowText(dl, font, fontSize, ImVec2(textX, textY), IM_COL32(235, 235, 235, 255), LocalizationManager::Get(icon.labelKey).c_str());
             if (icon.hasPercent) {
                 char pct[16];
                 snprintf(pct, sizeof(pct), "%.0f%%", icon.percent);
@@ -985,7 +903,7 @@ namespace InspectCard {
         return y - rowGap - origin.y;
     }
 
-    static float DrawResistBand(ImVec2 origin, float width, const std::vector<VerdictIcon>& icons,
+    static float DrawResistBand(ImVec2 origin, float width, const std::vector<ResistVerdicts::Verdict>& icons,
                                 float scale, float iconSize) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImFont* font = ImGui::GetFont();
@@ -1001,7 +919,7 @@ namespace InspectCard {
         for (const auto& icon : icons) {
             Cell cell{};
             if (icon.hasPercent) cell.pct = std::to_string(static_cast<int>(std::lround(icon.percent))) + "%";
-            cell.name = icon.name;
+            cell.name = LocalizationManager::Get(icon.labelKey);
             cell.w = (std::max)({ iconSize, font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, cell.pct.c_str()).x,
                                   font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, cell.name.c_str()).x });
             cell.lines = static_cast<int>(!cell.pct.empty()) + static_cast<int>(!cell.name.empty());
@@ -1036,12 +954,12 @@ namespace InspectCard {
             const float cellY = rowTop[cell.row];
             const float iconX = cellX + (cell.w - iconSize) * 0.5f;
             if (auto* tex = TextureManager::GetPartyIcon(icons[i].icon))
-                dl->AddImage((ImTextureID)tex, ImVec2(iconX, cellY), ImVec2(iconX + iconSize, cellY + iconSize), ImVec2(0, 0), ImVec2(1, 1), icons[i].color);
+                dl->AddImage((ImTextureID)tex, ImVec2(iconX, cellY), ImVec2(iconX + iconSize, cellY + iconSize), ImVec2(0, 0), ImVec2(1, 1), icons[i].tint);
             float textY = cellY + iconSize + 1.0f * scale;
             for (const std::string* line : { &cell.pct, &cell.name }) {
                 if (line->empty()) continue;
                 const float lineW = font->CalcTextSizeA(subSize, FLT_MAX, 0.0f, line->c_str()).x;
-                const ImU32 pctCol = icons[i].high ? IM_COL32(240, 205, 110, 255) : IM_COL32(220, 225, 230, 255);
+                const ImU32 pctCol = icons[i].strength != ResistVerdicts::Strength::Normal ? IM_COL32(240, 205, 110, 255) : IM_COL32(220, 225, 230, 255);
                 const ImU32 col = line == &cell.pct ? pctCol : IM_COL32(170, 170, 170, 230);
                 DrawShadowText(dl, font, subSize, ImVec2(cellX + (cell.w - lineW) * 0.5f, textY), col, line->c_str());
                 textY += subSize;
@@ -1107,7 +1025,7 @@ namespace InspectCard {
         }
 
         const bool withKye = c.settings->icShowKYEResists && InspectCardKYE::IsKYE2Loaded();
-        const VerdictRows rows = CollectVerdicts(c.actor, c.stats, withKye);
+        const ResistVerdicts::Verdicts rows = ResistVerdicts::Collect(c.actor, withKye);
 
         ImDrawList* dl = ImGui::GetWindowDrawList();
         const float fontSize = ImGui::GetFontSize();
