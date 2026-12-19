@@ -22,6 +22,8 @@ namespace EnemyScan {
         RE::FormID      combatTarget = 0;
     };
 
+    bool IsDown(RE::Actor* a_actor);
+
     bool ReadEnemy(RE::Actor* a_actor, RE::PlayerCharacter* a_player, Enemy& out);
 
     std::vector<Enemy> Collect(RE::PlayerCharacter* a_player, float a_radius, std::size_t a_max);

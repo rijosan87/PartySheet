@@ -1,6 +1,8 @@
 #include "../../includes/ImGui/EnemyTargetSettings.h"
 #include "../../includes/SettingsIni.h"
 
+#include <algorithm>
+
 #include <string>
 
 namespace EnemyTargetSettings {
@@ -61,14 +63,23 @@ namespace EnemyTargetSettings {
         values.barStyle = ReadInt(L"BarStyle", values.barStyle);
         values.healthColor = ReadHex(L"HealthColor", values.healthColor);
         values.showHealthText = ReadBool(L"ShowHealthText", values.showHealthText);
+        values.healthDisplay = std::clamp(ReadInt(L"HealthDisplay", values.healthDisplay), kHealthWash, kHealthBar);
         values.tilesPerSide = ReadInt(L"TilesPerSide", values.tilesPerSide);
         values.tileGap = ReadInt(L"TileGap", values.tileGap);
         values.showPortrait = ReadBool(L"ShowPortrait", values.showPortrait);
+        values.portraitSource = std::clamp(ReadInt(L"PortraitSource",
+            ReadBool(L"LivePortrait", SettingsIni::GetIntW(L"PlayerHUD", L"LivePortraitsParty", 0, kPresetPath) != 0) ? 2 : 1), 0, 2);
+        values.portraitZoom = ReadInt(L"PortraitZoom", static_cast<int>(values.portraitZoom * 100)) / 100.0f;
+        values.portraitFocusU = ReadInt(L"PortraitFocusU", static_cast<int>(values.portraitFocusU * 100)) / 100.0f;
+        values.portraitFocusV = ReadInt(L"PortraitFocusV", static_cast<int>(values.portraitFocusV * 100)) / 100.0f;
         values.showResources = ReadBool(L"ShowResources", values.showResources);
         values.showResists = ReadBool(L"ShowResists", values.showResists);
         values.showFocusMarker = ReadBool(L"ShowFocusMarker", values.showFocusMarker);
         values.showEffects = ReadBool(L"ShowEffects", values.showEffects);
         values.maxEffects = ReadInt(L"MaxEffects", values.maxEffects);
+        values.showDirection = ReadBool(L"ShowDirection", values.showDirection);
+        values.inspectLinger = std::clamp(ReadInt(L"InspectLinger", values.inspectLinger), 0, 600);
+        values.inspectNonHostile = ReadBool(L"InspectNonHostile", values.inspectNonHostile);
         values.position.posX = ReadInt(L"PosX", values.position.posX);
         values.position.posY = ReadInt(L"PosY", values.position.posY);
         values.position.growUp = ReadBool(L"GrowUp", values.position.growUp);
@@ -83,14 +94,22 @@ namespace EnemyTargetSettings {
         WriteInt(L"BarStyle", values.barStyle);
         WriteHex(L"HealthColor", values.healthColor);
         WriteBool(L"ShowHealthText", values.showHealthText);
+        WriteInt(L"HealthDisplay", values.healthDisplay);
         WriteInt(L"TilesPerSide", values.tilesPerSide);
         WriteInt(L"TileGap", values.tileGap);
         WriteBool(L"ShowPortrait", values.showPortrait);
+        WriteInt(L"PortraitSource", values.portraitSource);
+        WriteInt(L"PortraitZoom", static_cast<int>(values.portraitZoom * 100));
+        WriteInt(L"PortraitFocusU", static_cast<int>(values.portraitFocusU * 100));
+        WriteInt(L"PortraitFocusV", static_cast<int>(values.portraitFocusV * 100));
         WriteBool(L"ShowResources", values.showResources);
         WriteBool(L"ShowResists", values.showResists);
         WriteBool(L"ShowFocusMarker", values.showFocusMarker);
         WriteBool(L"ShowEffects", values.showEffects);
         WriteInt(L"MaxEffects", values.maxEffects);
+        WriteBool(L"ShowDirection", values.showDirection);
+        WriteInt(L"InspectLinger", values.inspectLinger);
+        WriteBool(L"InspectNonHostile", values.inspectNonHostile);
         WriteInt(L"PosX", values.position.posX);
         WriteInt(L"PosY", values.position.posY);
         WriteBool(L"GrowUp", values.position.growUp);

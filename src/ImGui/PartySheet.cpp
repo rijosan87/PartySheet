@@ -5,6 +5,7 @@
 #include "../includes/Settings.h"
 #include "../includes/Utils/HUDDraw.h"
 #include "../includes/TextureManager.h"
+#include "../includes/Utils/PortraitCrop.h"
 #include "../includes/BackgroundManager.h"
 #include "../includes/LocalizationManager.h"
 #include "../includes/ActorStats.h"
@@ -614,14 +615,16 @@ namespace PartySheet {
                 float contentWidth = cardWidth - (padding * 2);
                 ImGui::SetCursorPos(ImVec2(padding, padding));
                 ImGui::BeginGroup();
-                
-                auto portrait = TextureManager::GetPortrait(actor);
+
+                auto portrait = TextureManager::GetPortrait(actor, Settings::GetSingleton()->psPortraitSource);
                 float psPortrait = static_cast<float>(settings->psPortraitSize);
                 if (portrait) {
                     ImVec2 portraitPos = ImGui::GetCursorScreenPos();
                     ImVec2 portraitSize = ImVec2(psPortrait, psPortrait);
-                    
-                    ImGui::Image(reinterpret_cast<ImTextureID>(portrait), portraitSize);
+
+                    const auto* cs = Settings::GetSingleton();
+                    const auto crop = PortraitCrop::Make(cs->psPortraitZoom, cs->psPortraitFocusU, cs->psPortraitFocusV);
+                    ImGui::Image(reinterpret_cast<ImTextureID>(portrait), portraitSize, crop.uv0, crop.uv1);
                     
                     ImDrawList* drawList = ImGui::GetWindowDrawList();
                     ImVec2 pMin = portraitPos;

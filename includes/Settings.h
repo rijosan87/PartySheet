@@ -22,17 +22,25 @@ public:
     // ===== Hotkeys & input =====
     std::int32_t  inspectCardHotkey = 21;
     std::int32_t  inspectCardModifier = -1;
+    std::int32_t  targetLockHotkey = 259;
+    std::int32_t  targetLockModifier = 0;
     std::int32_t  modifierKey = 0;
 
     // ===== Inspect Card gameplay gate (INI-only, no menu UI) =====
     std::int32_t  requireAlteration       = 1;
-    std::int32_t  requiredAlterationLevel = 25;
     float         magickaDrainPerSecond   = 1.0f;
 
     // ===== UI feedback =====
     std::int32_t  enableSoundEffects = 1;
     bool          pauseGameInSettings = false;
     bool          psV2PauseGame = false;
+
+    bool          spStaticSave    = true;
+    std::int32_t  spSnapshotBoost = 100;
+    bool          spUsePhantasm   = true;
+    std::int32_t  spPhantasmLighting = 1;
+    std::int32_t  spPhantasmTurn     = 14;
+    bool          spPhantasmWeapons  = false;
 
     // ===== Localization & fonts =====
     std::string   language = "PartySheet_en";
@@ -172,6 +180,7 @@ public:
     float         barInnerBorderOpacity = 1.0f;
 
     bool          showPortrait              = true;
+    std::int32_t  hudPortraitSource         = 1;
     std::int32_t  portraitSize              = 72;
     std::int32_t  portraitAlignment         = 1;
     std::int32_t  portraitSpacing           = 4;
@@ -286,6 +295,10 @@ public:
     std::int32_t smDisplayMode = 0;
     std::int32_t smLayoutOrientation = 1;
     std::int32_t smPortraitStyle = 2;       // 0=Card, 1=Top Style, 2=Halo
+    std::int32_t smPortraitSource = 1;
+    float        smPortraitZoom   = 1.0f;
+    float        smPortraitFocusU = 0.5f;
+    float        smPortraitFocusV = 0.5f;
     std::int32_t smHaloHealthShare = 70;    // Health share %, 50-90
     std::int32_t smHaloThickness = 0;       // 0=auto, otherwise pixels, 0-12
     std::int32_t smHaloGap = 4;             // Segment gap in degrees, 0-10
@@ -471,6 +484,9 @@ public:
     bool          phPortraitFrameEnabled = true;
     std::int32_t  phPortraitFrameIndex   = 1;
     std::int32_t  phPortraitIndex        = 0;
+    float         phPortraitZoom         = 1.0f;
+    float         phPortraitFocusU       = 0.5f;
+    float         phPortraitFocusV       = 0.5f;
     float         phPortraitFrameScale   = 1.4f;
     std::int32_t  phPortraitFrameOffsetX = 0;
     std::int32_t  phPortraitFrameOffsetY = 0;
@@ -512,7 +528,7 @@ public:
     bool          phPortraitAnimEnabled = true;
     // Live Portraits (optional DLL): live 3D portrait of the player / of everyone else.
     bool          phPortraitLive        = false;
-    bool          livePortraitsParty    = false;
+    bool          phPortraitStatic      = false;
     float         phPortraitAnimFps     = 6.0f;
     std::int32_t  phPortraitAnimCols    = 8;
     std::int32_t  phPortraitAnimRows    = 8;
@@ -1018,6 +1034,10 @@ public:
     std::uint32_t psBarInnerBorderColor      = 0x642828;
 
     bool psUseFullscreenMode = true;
+    std::int32_t psPortraitSource = 1;
+    float        psPortraitZoom   = 1.0f;
+    float        psPortraitFocusU = 0.5f;
+    float        psPortraitFocusV = 0.5f;
     bool psV2LiveCharacter = true;
     bool psV2CharacterRight = false;
     std::int32_t psV2LiveCamX       = -15;
@@ -1141,11 +1161,18 @@ public:
     bool icShowGold = true;
     std::int32_t icPlacement = 0;
     std::int32_t icFollowGap = 40;
+    bool         icEnabled = true;
     std::int32_t icLookAtRange = 3000;
     bool         icShowInspectHint = true;
     bool         icHintNonHostile = false;
     bool         icHintInCombat = false;
     bool         icShowInspectingMarker = true;
+    bool         icTargetLock = true;
+    bool         icLockNonHostile = false;
+    bool         icLockReticle = true;
+    bool         icLockHideCrosshair = true;
+    bool         icLockFlickSwitch = true;
+    std::int32_t icLockRange = 3000;
 
     // Character Sheet               (colors: 6-hex RGB, 8-hex ARGB)
     bool enableCharacterSheet = true;

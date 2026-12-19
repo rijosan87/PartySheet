@@ -14,8 +14,13 @@ namespace TextureManager {
     ID3D11ShaderResourceView* GetIconAtPixelSize(ID3D11ShaderResourceView* base, int px);
 
     bool GetTextureSize(ID3D11ShaderResourceView* srv, float& width, float& height);
-    
-    ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor);
+
+    enum class PortraitSource : int { Images = 0, Static = 1, Live = 2 };
+
+    ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor, PortraitSource source = PortraitSource::Images);
+    inline ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor, int source) {
+        return GetPortrait(actor, static_cast<PortraitSource>(source));
+    }
 
     ID3D11ShaderResourceView* GetPlayerPortrait();
     

@@ -6,6 +6,7 @@
 #include "../../includes/MenuUtils.h"
 #include "../../includes/Settings.h"
 #include "../../includes/TrueDirectionalMovementAPI.h"
+#include "../../includes/Utils/TargetFocus.h"
 
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
@@ -136,11 +137,15 @@ namespace PartySheetV2Camera {
             return pc->IsInteriorCell() ? ac == pc : !ac->IsInteriorCell();
         }
 
+        bool s_portraitShot = false;
+
         int ActiveCamX(const Settings* set) {
+            if (s_portraitShot) return 0;
             return set->psV2CharacterRight ? set->psV2LiveCamXRight : set->psV2LiveCamX;
         }
 
         int ActiveCamYaw(const Settings* set) {
+            if (s_portraitShot) return 0;
             return set->psV2CharacterRight ? set->psV2LiveCamYawRight : 0;
         }
 
@@ -222,10 +227,18 @@ namespace PartySheetV2Camera {
 
     bool IsActive() { return s_active; }
 
-    bool Enter() {
+    RE::ActorHandle ShownSubject() {
+        if (!s_active) return {};
+        if (s_target) return s_target;
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        return player ? player->GetHandle() : RE::ActorHandle{};
+    }
+
+    bool Enter(bool portraitShot) {
         if (s_active) return true;
         s_liveSetting = Settings::GetSingleton()->psV2LiveCharacter;
-        if (!s_liveSetting) return false;
+        if (!s_liveSetting && !portraitShot) return false;
+        s_portraitShot = portraitShot;
         auto* camera = RE::PlayerCamera::GetSingleton();
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!camera || !player || player->IsOnMount()) return false;
@@ -273,6 +286,8 @@ namespace PartySheetV2Camera {
         s_loggedStateId = StateId(camera);
         s_active = true;
         LogCamera("enter", camera, tps);
+
+        TargetFocus::Unlock();
 
         HoldTdm(player);
         ApplyFraming(camera, tps, player);
@@ -455,7 +470,7 @@ namespace PartySheetV2Camera {
             logger::debug("PartySheetV2Camera: exited");
         }
         s_framedState.reset();
-        s_active = s_ownsSmoothCam = s_wasFirstPerson = false;
+        s_active = s_ownsSmoothCam = s_wasFirstPerson = s_portraitShot = false;
         s_keyA = s_keyD = s_keyQ = s_keyE = false;
         s_pendingFrames = 0;
         s_target.reset();

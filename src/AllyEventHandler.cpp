@@ -6,6 +6,7 @@
 #include "../includes/Settings.h"
 #include "../includes/Utils/GearCatalog.h"
 #include "../includes/Utils/FollowerCombatHold.h"
+#include "../includes/Utils/EnemyKnowledge.h"
 
 #include <chrono>
 #include <unordered_map>
@@ -57,6 +58,11 @@ namespace AllyEvents {
             
             FollowerHUD::RemoveFromCache(actor);
             logger::debug("AllyEvents: Actor '{}' died - removed from cache", safeName);
+
+            if (event->dead) {
+                auto killer = event->actorKiller.get();
+                EnemyKnowledge::RecordKill(actor, killer ? killer->As<RE::Actor>() : nullptr);
+            }
         }
         
         return RE::BSEventNotifyControl::kContinue;

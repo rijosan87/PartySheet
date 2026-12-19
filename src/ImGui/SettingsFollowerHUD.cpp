@@ -569,7 +569,15 @@ namespace ImGuiRenderer::SettingsUI {
                     ImGui::TableSetColumnIndex(0); ImGui::TextDisabled("Show/Hide");
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex(0); ImGui::Checkbox("Show Portrait", &settings->showPortrait);
+                    PortraitSourcePicker("Portrait Source##hudPortraitSource", &settings->hudPortraitSource);
                     ImGui::SameLine();
+                    ImGui::Checkbox("Portrait Fills Ribbon", &settings->hudPortraitFillsRibbon);
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("Portrait fills the whole ribbon as a background.\nName and bars draw on top. Shape no longer applies.");
+                    }
+
+                    ImGui::TableNextRow();
+                    ImGui::TableSetColumnIndex(0);
                     ImGui::Checkbox("Light FX##Portrait", &settings->hudPortraitFx);
                     ImGui::SameLine();
                     ImGui::Checkbox("Backlight##Portrait", &settings->hudPortraitBacklight);
@@ -578,13 +586,6 @@ namespace ImGuiRenderer::SettingsUI {
                         ImVec4 blCol = ColorUtils::RgbToVec4(settings->hudPortraitBacklightColor);
                         if (ImGui::ColorEdit3("Hue##PortraitBacklight", (float*)&blCol, ImGuiColorEditFlags_NoInputs))
                             settings->hudPortraitBacklightColor = ColorUtils::Vec4ToRgb(blCol);
-                    }
-
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::Checkbox("Portrait Fills Ribbon", &settings->hudPortraitFillsRibbon);
-                    if (ImGui::IsItemHovered()) {
-                        ImGui::SetTooltip("Portrait fills the whole ribbon as a background.\nName and bars draw on top. Shape no longer applies.");
                     }
 
                     ImGui::TableNextRow();
@@ -632,13 +633,9 @@ namespace ImGuiRenderer::SettingsUI {
                     ImGui::EndDisabled();
 
                     if (settings->hudPortraitFillsRibbon) {
-                        ImGui::SliderFloat("Zoom##PortraitFill", &settings->hudPortraitZoom, 1.0f, 3.0f, "%.2f");
-                        ImGui::SliderFloat("Focus X##PortraitFill", &settings->hudPortraitFocusU, 0.0f, 1.0f, "%.2f");
-                        ImGui::SliderFloat("Focus Y##PortraitFill", &settings->hudPortraitFocusV, 0.0f, 1.0f, "%.2f");
+                        PortraitFramingSliders("PortraitFill", &settings->hudPortraitZoom, &settings->hudPortraitFocusU, &settings->hudPortraitFocusV);
                     } else {
-                        ImGui::SliderFloat("Zoom##PortraitShape", &settings->hudPortraitShapeZoom, 1.0f, 3.0f, "%.2f");
-                        ImGui::SliderFloat("Focus X##PortraitShape", &settings->hudPortraitShapeFocusU, 0.0f, 1.0f, "%.2f");
-                        ImGui::SliderFloat("Focus Y##PortraitShape", &settings->hudPortraitShapeFocusV, 0.0f, 1.0f, "%.2f");
+                        PortraitFramingSliders("PortraitShape", &settings->hudPortraitShapeZoom, &settings->hudPortraitShapeFocusU, &settings->hudPortraitShapeFocusV);
                     }
 
                     ImGui::Spacing();

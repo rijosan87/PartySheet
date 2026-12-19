@@ -8,6 +8,7 @@
 #include "../../includes/Settings.h"
 #include "../../includes/ActorStats.h"
 #include "../../includes/TextureManager.h"
+#include "../../includes/Utils/PortraitCrop.h"
 #include "../../includes/MenuUtils.h"
 #include "../../includes/BackgroundManager.h"
 #include "../../includes/Utils/BarRenderer.h"
@@ -472,8 +473,12 @@ namespace PlayerHUD {
                     if (!portrait) {
                         if (auto* sprite = GetPlayerSpriteFrame(spriteUVMin, spriteUVMax))
                             portrait = sprite;
-                        if (!portrait)
+                        if (!portrait) {
                             portrait = TextureManager::GetPlayerPortrait();
+                            const auto crop = PortraitCrop::Make(settings->phPortraitZoom, settings->phPortraitFocusU, settings->phPortraitFocusV);
+                            spriteUVMin = crop.uv0;
+                            spriteUVMax = crop.uv1;
+                        }
                     }
                 }
                 if (portrait) {

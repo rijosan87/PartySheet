@@ -18,6 +18,7 @@
 #include "../../includes/Utils/ColorUtils.h"
 #include "../../includes/Utils/SettingsWidgets.h"
 #include "../../includes/Utils/HUDDraw.h"
+#include "../../includes/Utils/StaticPortrait.h"
 #include "../../includes/HUDVisibility.h"
 #include "../../includes/PNGIIBridge.h"
 #include "../../includes/PlayerHUDResistancesPresets.h"
@@ -27,7 +28,9 @@
 #include "../../includes/PlayerHUDBarPresets.h"
 
 #include <imgui.h>
+#include <algorithm>
 #include <cfloat>
+#include <vector>
 
 namespace ImGuiRenderer {
     void RenderBackgroundPicker(const char* popupId, int& currentIndex, BackgroundManager::Type type);
@@ -334,26 +337,24 @@ namespace ImGuiRenderer::SettingsUI {
                 }
 
             if (PartHeader part{"Portrait", "PHPortrait", settings->phShowPortrait}; part.open) {
-
-                enum class PortraitStyle { Auto, Custom, Emblem, Live };
+                enum class PortraitStyle { Images, Emblem, Live, Static };
                 const bool lpAvailable = LivePortraitsBridge::Available();
                 PortraitStyle style = settings->phPortraitMode == 1  ? PortraitStyle::Emblem
                                        : (settings->phPortraitLive && lpAvailable) ? PortraitStyle::Live
-                                       : settings->phPortraitIndex > 0   ? PortraitStyle::Custom
-                                                                          : PortraitStyle::Auto;
-                int styleInt = static_cast<int>(style);
-                static const char* portraitStyles[] = { "Auto", "Custom Image", "Level Emblem", "Live Portrait" };
-                if (SettingsWidgets::SegmentedPicker("Portrait Style##phPortraitStyle", &styleInt, portraitStyles, lpAvailable ? 4 : 3)) {
+                                       : settings->phPortraitStatic      ? PortraitStyle::Static
+                                                                          : PortraitStyle::Images;
+                std::vector<PortraitStyle> shown = { PortraitStyle::Images, PortraitStyle::Emblem };
+                std::vector<const char*> labels = { "Images", "Level Emblem" };
+                if (lpAvailable) { shown.push_back(PortraitStyle::Live); labels.push_back("Live Portrait"); }
+                shown.push_back(PortraitStyle::Static);
+                labels.push_back("Snapshot");
+                int styleInt = static_cast<int>(std::find(shown.begin(), shown.end(), style) - shown.begin());
+                if (SettingsWidgets::SegmentedPicker("Portrait Style##phPortraitStyle", &styleInt, labels.data(), static_cast<int>(labels.size()))) {
                     settings->phPortraitLive = false;
-                    switch (static_cast<PortraitStyle>(styleInt)) {
-                    case PortraitStyle::Auto:
+                    settings->phPortraitStatic = false;
+                    switch (shown[styleInt]) {
+                    case PortraitStyle::Images:
                         settings->phPortraitMode = 0;
-                        settings->phPortraitIndex = 0;
-                        break;
-                    case PortraitStyle::Custom:
-                        settings->phPortraitMode = 0;
-                        settings->phPortraitAnimEnabled = false;
-                        if (settings->phPortraitIndex == 0) settings->phPortraitIndex = 1;
                         break;
                     case PortraitStyle::Emblem:
                         settings->phPortraitMode = 1;
@@ -364,25 +365,37 @@ namespace ImGuiRenderer::SettingsUI {
                         settings->phPortraitIndex = 0;
                         settings->phPortraitLive = true;
                         break;
+                    case PortraitStyle::Static:
+                        settings->phPortraitMode = 0;
+                        settings->phPortraitAnimEnabled = false;
+                        settings->phPortraitIndex = 0;
+                        settings->phPortraitStatic = true;
+                        break;
                     }
-                    style = static_cast<PortraitStyle>(styleInt);
+                    style = shown[styleInt];
                 }
 
                 ImGui::Indent(20.0f);
-                if (style == PortraitStyle::Custom) {
-                    if (settings->phPortraitIndex < 1) settings->phPortraitIndex = 1;
+                if (style == PortraitStyle::Images) {
+                    const int before = settings->phPortraitIndex;
                     ImGuiRenderer::RenderBackgroundPicker("PHPortraitPicker", settings->phPortraitIndex, BackgroundManager::Type::PlayerPortrait);
-                    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Select a portrait override from Data\\Interface\\PartySheet\\Portraits\\Portrait-N.png");
+                    if (settings->phPortraitIndex != before && settings->phPortraitIndex > 0) settings->phPortraitAnimEnabled = false;
+                } else if (style == PortraitStyle::Static) {
+                    ImGui::PushStyleColor(ImGuiCol_Button,        ImVec4(0.62f, 0.42f, 0.12f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.76f, 0.52f, 0.16f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive,  ImVec4(0.86f, 0.60f, 0.20f, 1.0f));
+                    if (ImGui::Button("Retake##phPortraitRetake"))
+                        StaticPortrait::RetakePlayerNow();
+                    ImGui::PopStyleColor(3);
+                    ImGui::SliderInt("Snapshot Color Boost##ph", &settings->spSnapshotBoost, 0, 100, "%d%%");
                 } else if (style == PortraitStyle::Emblem) {
                     ImVec4 c = ColorUtils::ArgbToVec4(settings->phEmblemFillColor);
                     if (ImGui::ColorEdit4("Emblem Color##phEmblemFillColor", reinterpret_cast<float*>(&c), kPHArgb))
                         settings->phEmblemFillColor = ColorUtils::Vec4ToArgb(c);
                 }
-                if (lpAvailable) {
-                    if (ImGui::Checkbox("Live portraits for followers##livePortraitsParty", &settings->livePortraitsParty) && !settings->livePortraitsParty)
-                        LivePortraitsBridge::Clear();
-                }
                 ImGui::Unindent(20.0f);
+                if (style != PortraitStyle::Emblem)
+                    PortraitFramingSliders("ph", &settings->phPortraitZoom, &settings->phPortraitFocusU, &settings->phPortraitFocusV);
 
                 const char* portraitShapes[] = { "Square", "Circle", "Diamond" };
                 SettingsWidgets::SegmentedPicker("Portrait Shape##phPortraitShape", &settings->phPortraitShape, portraitShapes, 3);

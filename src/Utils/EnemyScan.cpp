@@ -33,10 +33,15 @@ namespace EnemyScan {
         }
     }
 
+    bool IsDown(RE::Actor* a_actor)
+    {
+        return a_actor->IsDead(true) || a_actor->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth) <= 0.0f;
+    }
+
     bool ReadEnemy(RE::Actor* a_actor, RE::PlayerCharacter* a_player, Enemy& out)
     {
         if (!a_actor || !a_player || a_actor == a_player) return false;
-        if (!a_actor->Is3DLoaded() || a_actor->IsDead(true) || a_actor->IsDisabled()) return false;
+        if (!a_actor->Is3DLoaded() || IsDown(a_actor) || a_actor->IsDisabled()) return false;
 
         const bool engaged = IsFightingPlayerSide(a_actor, a_player);
         if (!IsEnemy(a_actor, a_player, engaged)) return false;

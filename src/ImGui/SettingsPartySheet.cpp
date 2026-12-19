@@ -26,6 +26,8 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::Spacing();
         if (ImGui::CollapsingHeader("General##PSGeneral", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Checkbox("Fullscreen Mode (V2)##PSV2Mode", &settings->psUseFullscreenMode);
+            PortraitSourcePicker("Portrait Source##psPortraitSource", &settings->psPortraitSource);
+            PortraitFramingSliders("ps", &settings->psPortraitZoom, &settings->psPortraitFocusU, &settings->psPortraitFocusV);
             if (settings->psUseFullscreenMode) {
                 ImGui::Checkbox("Pause game while open##PSV2Pause", &settings->psV2PauseGame);
                 ImGui::Checkbox("Show live character##PSV2Live", &settings->psV2LiveCharacter);

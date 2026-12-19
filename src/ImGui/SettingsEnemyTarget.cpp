@@ -5,6 +5,8 @@
 #include "../../includes/BackgroundManager.h"
 #include "../../includes/Utils/ColorUtils.h"
 #include "../../includes/Utils/SettingsWidgets.h"
+#include "../../includes/Utils/PhantasmStills.h"
+#include "../../includes/Settings.h"
 
 #include <imgui.h>
 
@@ -34,6 +36,7 @@ namespace ImGuiRenderer::SettingsUI {
             ImGui::TextDisabled("Show");
             const SettingsWidgets::CheckItem items[] = {
                 { "All Enemies##et",         &a_values.showOthers, "Off shows only the boss or the enemy leading the fight." },
+                { "Direction Arrow##et",     &a_values.showDirection },
                 { "Effects##et",            &a_values.showEffects },
                 { "Focus Marker##et",        &a_values.showFocusMarker, "The Inspect gem over the enemy the HUD has in focus." },
                 { "Health Numbers##et",      &a_values.showHealthText },
@@ -42,6 +45,32 @@ namespace ImGuiRenderer::SettingsUI {
                 { "Weak and Resist##et",     &a_values.showResists },
             };
             SettingsWidgets::CheckboxGrid(items, static_cast<int>(std::size(items)));
+            ImGui::Spacing();
+        }
+
+        void PortraitPart(EnemyTargetSettings::Values& a_values)
+        {
+            PartHeader part{"Portrait", "ETPortrait", a_values.showPortrait};
+            if (!part.open) return;
+            PortraitSourcePicker("Portrait Source##et", &a_values.portraitSource);
+            PortraitFramingSliders("et", &a_values.portraitZoom, &a_values.portraitFocusU, &a_values.portraitFocusV);
+            ImGui::Spacing();
+        }
+
+        void PhantasmPart(const EnemyTargetSettings::Values& a_values)
+        {
+            if (!PhantasmStills::Installed() || a_values.portraitSource == 0) return;
+            PartHeader part{"Phantasm Portraits", "ETPhantasm", true};
+            if (!part.open) return;
+            auto* settings = Settings::GetSingleton();
+            ImGui::Checkbox("Use Phantasm##et", &settings->spUsePhantasm);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Snapshots are rendered by Phantasm, off uses the screen copy");
+            static const char* lights[] = { "Studio", "Daylight", "Hearth", "Torch", "Moon" };
+            SettingsWidgets::SegmentedPicker("Lighting##etPhantasm", &settings->spPhantasmLighting, lights,
+                                             static_cast<int>(std::size(lights)));
+            ImGui::SliderInt("Camera Angle##etPhantasm", &settings->spPhantasmTurn, -60, 60, "%d deg");
+            ImGui::Checkbox("Show Weapons##etPhantasm", &settings->spPhantasmWeapons);
+            ImGui::TextDisabled("Applies to new snapshots, Inspect takes a fresh one");
             ImGui::Spacing();
         }
 
@@ -62,6 +91,9 @@ namespace ImGuiRenderer::SettingsUI {
         {
             PartHeader part{"Health Bar", "ETHealthBar", true};
             if (!part.open) return;
+            static const char* healthDisplays[] = { "Wash", "Bar" };
+            SettingsWidgets::SegmentedPicker("Portrait Health##et", &a_values.healthDisplay, healthDisplays,
+                                             static_cast<int>(std::size(healthDisplays)));
             bool textured = a_values.barStyle >= 0;
             if (ImGui::Checkbox("Textured##etBar", &textured)) a_values.barStyle = textured ? 0 : -1;
             if (textured) {
@@ -91,6 +123,15 @@ namespace ImGuiRenderer::SettingsUI {
             FullSlider("##etTileGap", &a_values.tileGap, 0, 40, "Spacing %d px");
             ImGui::Spacing();
         }
+
+        void InspectSpotlightPart(EnemyTargetSettings::Values& a_values)
+        {
+            PartHeader part{"Inspect Spotlight", "ETSpotlight", a_values.inspectLinger > 0};
+            if (!part.open) return;
+            FullSlider("##etInspectLinger", &a_values.inspectLinger, 0, 600, a_values.inspectLinger > 0 ? "Linger %d s" : "Off");
+            ImGui::Checkbox("Non-hostile NPCs##et", &a_values.inspectNonHostile);
+            ImGui::Spacing();
+        }
     }
 
     void RenderEnemyHUDSection()
@@ -114,9 +155,12 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::Spacing();
             GeneralPart(values, ImGui::GetIO().DisplaySize);
             LayoutPart(values);
+            PortraitPart(values);
+            PhantasmPart(values);
             HealthBarPart(values);
             EffectsPart(values);
             SideEnemiesPart(values);
+            InspectSpotlightPart(values);
         }
         ImGui::Spacing();
 

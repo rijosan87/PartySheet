@@ -42,6 +42,8 @@ void Settings::Load() {
     // =====================================
     inspectCardHotkey   = GetPrivateProfileIntW(L"Hotkeys", L"InspectCardHotkey",   inspectCardHotkey,   userPath);
     inspectCardModifier = GetPrivateProfileIntW(L"Hotkeys", L"InspectCardModifier", inspectCardModifier, userPath);
+    targetLockHotkey    = GetPrivateProfileIntW(L"Hotkeys", L"TargetLockHotkey",    targetLockHotkey,    userPath);
+    targetLockModifier  = GetPrivateProfileIntW(L"Hotkeys", L"TargetLockModifier",  targetLockModifier,  userPath);
     menuSettingsKey     = GetPrivateProfileIntW(L"Hotkeys", L"MenuSettingsKey",     menuSettingsKey,     userPath);
     menuSettingsModifier= GetPrivateProfileIntW(L"Hotkeys", L"MenuSettingsModifier",menuSettingsModifier,userPath);
     partySheetHotkey    = GetPrivateProfileIntW(L"Hotkeys", L"PartySheetHotkey",    partySheetHotkey,    userPath);
@@ -101,10 +103,16 @@ void Settings::Load() {
     if (potionStaminaModifier   == -1) potionStaminaModifier   = modifierKey;
 
     requireAlteration       = GetPrivateProfileIntW(L"Behavior", L"RequireAlteration",       requireAlteration,       userPath);
-    requiredAlterationLevel = GetPrivateProfileIntW(L"Behavior", L"RequiredAlterationLevel", requiredAlterationLevel, userPath);
     magickaDrainPerSecond   = GetPrivateProfileFloat(L"Behavior", L"MagickaDrainPerSecond",  magickaDrainPerSecond,   userPath);
     pauseGameInSettings     = GetPrivateProfileIntW(L"Behavior", L"PauseGameInSettings",     pauseGameInSettings ? 1 : 0, userPath) != 0;
     psV2PauseGame           = GetPrivateProfileIntW(L"Behavior", L"PauseGameInPartySheetV2", psV2PauseGame ? 1 : 0, userPath) != 0;
+
+    spStaticSave    = GetPrivateProfileIntW(L"Portraits", L"SaveStaticPortraits", spStaticSave ? 1 : 0,    userPath) != 0;
+    spSnapshotBoost = std::clamp<int>(GetPrivateProfileIntW(L"Portraits", L"SnapshotColorBoost", spSnapshotBoost, userPath), 0, 100);
+    spUsePhantasm   = GetPrivateProfileIntW(L"Portraits", L"UsePhantasm", spUsePhantasm ? 1 : 0, userPath) != 0;
+    spPhantasmLighting = std::clamp<int>(GetPrivateProfileIntW(L"Portraits", L"PhantasmLighting", spPhantasmLighting, userPath), 0, 4);
+    spPhantasmTurn     = std::clamp<int>(GetPrivateProfileIntW(L"Portraits", L"PhantasmTurn", spPhantasmTurn, userPath), -60, 60);
+    spPhantasmWeapons  = GetPrivateProfileIntW(L"Portraits", L"PhantasmWeapons", spPhantasmWeapons ? 1 : 0, userPath) != 0;
 
     phSurvivalStackWarning  = GetPrivateProfileIntW(L"PlayerSurvival", L"StackWarning", phSurvivalStackWarning ? 1 : 0, userPath) != 0;
 
@@ -270,6 +278,7 @@ void Settings::Load() {
     textShadowOpacity= GetPrivateProfileFloat100(L"FollowerHUD", L"TextShadowOpacity", textShadowOpacity, presetPath);
 
     showPortrait       = GetPrivateProfileIntW(L"FollowerHUD", L"ShowPortrait",       showPortrait,       presetPath) != 0;
+    hudPortraitSource = std::clamp<int>(GetPrivateProfileIntW(L"FollowerHUD", L"PortraitSource", GetPrivateProfileIntW(L"FollowerHUD", L"LivePortrait", GetPrivateProfileIntW(L"PlayerHUD", L"LivePortraitsParty", 0, presetPath), presetPath) != 0 ? 2 : 1, presetPath), 0, 2);
     portraitSize       = GetPrivateProfileIntW(L"FollowerHUD", L"PortraitSize",       portraitSize,       presetPath);
     portraitSpacing    = GetPrivateProfileIntW(L"FollowerHUD", L"PortraitSpacing",    portraitSpacing,    presetPath);
     portraitAlignment  = GetPrivateProfileIntW(L"FollowerHUD", L"PortraitAlignment",  portraitAlignment,  presetPath);
@@ -466,9 +475,12 @@ void Settings::Load() {
     phPortraitFrameEnabled = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitFrameEnabled", phPortraitFrameEnabled ? 1 : 0, presetPath) != 0;
     phPortraitFrameIndex   = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitFrameIndex",   phPortraitFrameIndex,   presetPath);
     phPortraitIndex        = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitIndex",         phPortraitIndex,        presetPath);
+    phPortraitZoom         = GetPrivateProfileFloat100(L"PlayerHUD", L"PortraitZoom",   phPortraitZoom,   presetPath);
+    phPortraitFocusU       = GetPrivateProfileFloat100(L"PlayerHUD", L"PortraitFocusU", phPortraitFocusU, presetPath);
+    phPortraitFocusV       = GetPrivateProfileFloat100(L"PlayerHUD", L"PortraitFocusV", phPortraitFocusV, presetPath);
     phPortraitAnimEnabled  = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimEnabled", phPortraitAnimEnabled ? 1 : 0, presetPath) != 0;
     phPortraitLive         = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitLive",        phPortraitLive ? 1 : 0,        presetPath) != 0;
-    livePortraitsParty     = GetPrivateProfileIntW(L"PlayerHUD", L"LivePortraitsParty",  livePortraitsParty ? 1 : 0,    presetPath) != 0;
+    phPortraitStatic       = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitStatic",      phPortraitStatic ? 1 : 0,      presetPath) != 0;
     phPortraitAnimFps      = static_cast<float>(GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimFps", static_cast<int>(phPortraitAnimFps), presetPath));
     phPortraitAnimCols     = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimCols",   phPortraitAnimCols,   presetPath);
     phPortraitAnimRows     = GetPrivateProfileIntW(L"PlayerHUD", L"PortraitAnimRows",   phPortraitAnimRows,   presetPath);
@@ -682,6 +694,10 @@ void Settings::Load() {
     hvTriggerPlayerSupplies  = GetPrivateProfileIntW(L"HUDVisibility", L"TriggerPlayerSupplies",  hvTriggerPlayerSupplies  ? 1 : 0, presetPath) != 0;
 
     psUseFullscreenMode = GetPrivateProfileIntW(L"PartySheet", L"UseFullscreenMode", psUseFullscreenMode, presetPath) != 0;
+    psPortraitSource = std::clamp<int>(GetPrivateProfileIntW(L"PartySheet", L"PortraitSource", GetPrivateProfileIntW(L"PartySheet", L"LivePortrait", GetPrivateProfileIntW(L"PlayerHUD", L"LivePortraitsParty", 0, presetPath), presetPath) != 0 ? 2 : 1, presetPath), 0, 2);
+    psPortraitZoom = GetPrivateProfileFloat100(L"PartySheet", L"PortraitZoom", psPortraitZoom, presetPath);
+    psPortraitFocusU = GetPrivateProfileFloat100(L"PartySheet", L"PortraitFocusU", psPortraitFocusU, presetPath);
+    psPortraitFocusV = GetPrivateProfileFloat100(L"PartySheet", L"PortraitFocusV", psPortraitFocusV, presetPath);
     psV2LiveCharacter = GetPrivateProfileIntW(L"PartySheet", L"V2LiveCharacter", psV2LiveCharacter ? 1 : 0, presetPath) != 0;
     psV2CharacterRight = GetPrivateProfileIntW(L"PartySheet", L"V2CharacterRight", psV2CharacterRight ? 1 : 0, presetPath) != 0;
     psV2LiveLight = std::clamp<int>((int)GetPrivateProfileIntW(L"PartySheet", L"V2LiveLight", psV2LiveLight, presetPath), 0, 100);
@@ -830,10 +846,17 @@ void Settings::Load() {
     icLookAtRange           = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"LookAtRange", icLookAtRange, presetPath)), 2000, 10000);
     icPlacement             = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"Placement", icPlacement, presetPath)), 0, 1);
     icFollowGap             = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"FollowGap", icFollowGap, presetPath)), 0, 200);
+    icEnabled               = GetPrivateProfileIntW(L"InspectCard", L"Enabled", icEnabled ? 1 : 0, presetPath) != 0;
     icShowInspectHint       = GetPrivateProfileIntW(L"InspectCard", L"ShowInspectHint", icShowInspectHint ? 1 : 0, presetPath) != 0;
     icHintNonHostile        = GetPrivateProfileIntW(L"InspectCard", L"HintNonHostile", icHintNonHostile ? 1 : 0, presetPath) != 0;
     icHintInCombat          = GetPrivateProfileIntW(L"InspectCard", L"HintInCombat", icHintInCombat ? 1 : 0, presetPath) != 0;
     icShowInspectingMarker  = GetPrivateProfileIntW(L"InspectCard", L"ShowInspectingMarker", icShowInspectingMarker ? 1 : 0, presetPath) != 0;
+    icTargetLock            = GetPrivateProfileIntW(L"InspectCard", L"TargetLock", icTargetLock ? 1 : 0, presetPath) != 0;
+    icLockNonHostile        = GetPrivateProfileIntW(L"InspectCard", L"LockNonHostile", icLockNonHostile ? 1 : 0, presetPath) != 0;
+    icLockReticle           = GetPrivateProfileIntW(L"InspectCard", L"LockReticle", icLockReticle ? 1 : 0, presetPath) != 0;
+    icLockHideCrosshair     = GetPrivateProfileIntW(L"InspectCard", L"LockHideCrosshair", icLockHideCrosshair ? 1 : 0, presetPath) != 0;
+    icLockFlickSwitch       = GetPrivateProfileIntW(L"InspectCard", L"LockFlickSwitch", icLockFlickSwitch ? 1 : 0, presetPath) != 0;
+    icLockRange             = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"InspectCard", L"LockRange", icLockRange, presetPath)), 1000, 5000);
     inspectCardFontScale    = GetPrivateProfileFloat100(L"InspectCard", L"FontScale",   inspectCardFontScale,    presetPath);
     if (inspectCardFontScale < 0.5f) inspectCardFontScale = 0.5f;
     if (inspectCardFontScale > 2.0f) inspectCardFontScale = 2.0f;
@@ -947,6 +970,10 @@ void Settings::Load() {
     smPortraitStyle = GetPrivateProfileIntW(L"StableMount", L"PortraitStyle", smPortraitStyle, presetPath);
     if (smPortraitStyle < 0) smPortraitStyle = 0;
     if (smPortraitStyle > 2) smPortraitStyle = 2;
+    smPortraitSource = std::clamp<int>(GetPrivateProfileIntW(L"StableMount", L"PortraitSource", GetPrivateProfileIntW(L"StableMount", L"LivePortrait", GetPrivateProfileIntW(L"PlayerHUD", L"LivePortraitsParty", 0, presetPath), presetPath) != 0 ? 2 : 1, presetPath), 0, 2);
+    smPortraitZoom = GetPrivateProfileFloat100(L"StableMount", L"PortraitZoom", smPortraitZoom, presetPath);
+    smPortraitFocusU = GetPrivateProfileFloat100(L"StableMount", L"PortraitFocusU", smPortraitFocusU, presetPath);
+    smPortraitFocusV = GetPrivateProfileFloat100(L"StableMount", L"PortraitFocusV", smPortraitFocusV, presetPath);
     smHaloHealthShare = std::clamp((int)GetPrivateProfileIntW(L"StableMount", L"HaloHealthShare", smHaloHealthShare, presetPath), 50, 90);
     smHaloThickness = std::clamp((int)GetPrivateProfileIntW(L"StableMount", L"HaloThickness", smHaloThickness, presetPath), 0, 12);
     smHaloGap = std::clamp((int)GetPrivateProfileIntW(L"StableMount", L"HaloGap", smHaloGap, presetPath), 0, 10);
@@ -1746,6 +1773,8 @@ void Settings::SaveHotkeys() {
     if (!SettingsIni::BeginSave()) return;
     WriteInt(L"Hotkeys", L"InspectCardHotkey",      inspectCardHotkey,      kUserIni);
     WriteInt(L"Hotkeys", L"InspectCardModifier",    inspectCardModifier,    kUserIni);
+    WriteInt(L"Hotkeys", L"TargetLockHotkey",       targetLockHotkey,       kUserIni);
+    WriteInt(L"Hotkeys", L"TargetLockModifier",     targetLockModifier,     kUserIni);
     WriteInt(L"Hotkeys", L"MenuSettingsKey",        menuSettingsKey,        kUserIni);
     WriteInt(L"Hotkeys", L"MenuSettingsModifier",   menuSettingsModifier,   kUserIni);
     WriteInt(L"Hotkeys", L"PartySheetHotkey",       partySheetHotkey,       kUserIni);
@@ -1793,6 +1822,8 @@ void Settings::Save() {
     // =====================================
     WritePrivateProfileStringW(L"Hotkeys", L"InspectCardHotkey", toWStr(inspectCardHotkey).c_str(), userPath);
     WritePrivateProfileStringW(L"Hotkeys", L"InspectCardModifier", toWStr(inspectCardModifier).c_str(), userPath);
+    WritePrivateProfileStringW(L"Hotkeys", L"TargetLockHotkey", toWStr(targetLockHotkey).c_str(), userPath);
+    WritePrivateProfileStringW(L"Hotkeys", L"TargetLockModifier", toWStr(targetLockModifier).c_str(), userPath);
     WritePrivateProfileStringW(L"Hotkeys", L"MenuSettingsKey", toWStr(menuSettingsKey).c_str(), userPath);
     WritePrivateProfileStringW(L"Hotkeys", L"MenuSettingsModifier", toWStr(menuSettingsModifier).c_str(), userPath);
     WritePrivateProfileStringW(L"Hotkeys", L"PartySheetHotkey", toWStr(partySheetHotkey).c_str(), userPath);
@@ -1830,11 +1861,17 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"Hotkeys", L"ModifierKey", toWStr(modifierKey).c_str(), userPath);
     
     WritePrivateProfileStringW(L"Behavior", L"RequireAlteration", toWStr(requireAlteration).c_str(), userPath);
-    WritePrivateProfileStringW(L"Behavior", L"RequiredAlterationLevel", toWStr(requiredAlterationLevel).c_str(), userPath);
     swprintf_s(hexBuf, L"%.1f", magickaDrainPerSecond);
     WritePrivateProfileStringW(L"Behavior", L"MagickaDrainPerSecond", hexBuf, userPath);
     WritePrivateProfileStringW(L"Behavior", L"PauseGameInSettings", pauseGameInSettings ? L"1" : L"0", userPath);
     WritePrivateProfileStringW(L"Behavior", L"PauseGameInPartySheetV2", psV2PauseGame ? L"1" : L"0", userPath);
+
+    WritePrivateProfileStringW(L"Portraits", L"SaveStaticPortraits", spStaticSave ? L"1" : L"0",    userPath);
+    WritePrivateProfileStringW(L"Portraits", L"SnapshotColorBoost", toWStr(spSnapshotBoost).c_str(), userPath);
+    WritePrivateProfileStringW(L"Portraits", L"UsePhantasm", spUsePhantasm ? L"1" : L"0", userPath);
+    WritePrivateProfileStringW(L"Portraits", L"PhantasmLighting", toWStr(spPhantasmLighting).c_str(), userPath);
+    WritePrivateProfileStringW(L"Portraits", L"PhantasmTurn", toWStr(spPhantasmTurn).c_str(), userPath);
+    WritePrivateProfileStringW(L"Portraits", L"PhantasmWeapons", spPhantasmWeapons ? L"1" : L"0", userPath);
 
     WritePrivateProfileStringW(L"PlayerSurvival", L"StackWarning", phSurvivalStackWarning ? L"1" : L"0", userPath);
     
@@ -1978,6 +2015,7 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"FollowerHUD", L"TextShadowOpacity", toWStr(static_cast<int>(textShadowOpacity * 100)).c_str(), presetPath);
     
     WritePrivateProfileStringW(L"FollowerHUD", L"ShowPortrait", toWStr(showPortrait ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"FollowerHUD", L"PortraitSource", toWStr(hudPortraitSource).c_str(), presetPath);
     WritePrivateProfileStringW(L"FollowerHUD", L"PortraitSize", toWStr(portraitSize).c_str(), presetPath);
     WritePrivateProfileStringW(L"FollowerHUD", L"PortraitSpacing", toWStr(portraitSpacing).c_str(), presetPath);
     WritePrivateProfileStringW(L"FollowerHUD", L"PortraitAlignment", toWStr(portraitAlignment).c_str(), presetPath);
@@ -2131,11 +2169,14 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitFrameEnabled",  toWStr(phPortraitFrameEnabled ? 1 : 0).c_str(),    presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitFrameIndex",    toWStr(phPortraitFrameIndex).c_str(),               presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitIndex",         toWStr(phPortraitIndex).c_str(),                    presetPath);
+    WritePrivateProfileStringW(L"PlayerHUD", L"PortraitZoom",          toWStr(static_cast<int>(phPortraitZoom * 100)).c_str(),   presetPath);
+    WritePrivateProfileStringW(L"PlayerHUD", L"PortraitFocusU",        toWStr(static_cast<int>(phPortraitFocusU * 100)).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PlayerHUD", L"PortraitFocusV",        toWStr(static_cast<int>(phPortraitFocusV * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitHitShake",     toWStr(phPortraitHitShake ? 1 : 0).c_str(),         presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitHitFlash",     toWStr(phPortraitHitFlash ? 1 : 0).c_str(),         presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimEnabled", toWStr(phPortraitAnimEnabled ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitLive",        toWStr(phPortraitLive ? 1 : 0).c_str(),        presetPath);
-    WritePrivateProfileStringW(L"PlayerHUD", L"LivePortraitsParty",  toWStr(livePortraitsParty ? 1 : 0).c_str(),    presetPath);
+    WritePrivateProfileStringW(L"PlayerHUD", L"PortraitStatic",      toWStr(phPortraitStatic ? 1 : 0).c_str(),      presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimFps",    toWStr(static_cast<int>(phPortraitAnimFps)).c_str(), presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimCols",   toWStr(phPortraitAnimCols).c_str(),   presetPath);
     WritePrivateProfileStringW(L"PlayerHUD", L"PortraitAnimRows",   toWStr(phPortraitAnimRows).c_str(),   presetPath);
@@ -2349,6 +2390,10 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"HUDVisibility", L"TriggerPlayerSupplies",  toWStr(hvTriggerPlayerSupplies  ? 1 : 0).c_str(), presetPath);
 
     WritePrivateProfileStringW(L"PartySheet", L"UseFullscreenMode", toWStr(psUseFullscreenMode ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PartySheet", L"PortraitSource", toWStr(psPortraitSource).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PartySheet", L"PortraitZoom", toWStr(static_cast<int>(psPortraitZoom * 100)).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PartySheet", L"PortraitFocusU", toWStr(static_cast<int>(psPortraitFocusU * 100)).c_str(), presetPath);
+    WritePrivateProfileStringW(L"PartySheet", L"PortraitFocusV", toWStr(static_cast<int>(psPortraitFocusV * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"PartySheet", L"V2LiveCharacter", toWStr(psV2LiveCharacter ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PartySheet", L"V2CharacterRight", toWStr(psV2CharacterRight ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"PartySheet", L"V2LiveCamX", toWStr(psV2LiveCamX).c_str(), presetPath);
@@ -2484,10 +2529,17 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"InspectCard", L"LookAtRange", toWStr(icLookAtRange).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"Placement", toWStr(icPlacement).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"FollowGap", toWStr(icFollowGap).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"Enabled", toWStr(icEnabled ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"ShowInspectHint", toWStr(icShowInspectHint ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"HintNonHostile", toWStr(icHintNonHostile ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"HintInCombat", toWStr(icHintInCombat ? 1 : 0).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"ShowInspectingMarker", toWStr(icShowInspectingMarker ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"TargetLock", toWStr(icTargetLock ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"LockNonHostile", toWStr(icLockNonHostile ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"LockReticle", toWStr(icLockReticle ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"LockHideCrosshair", toWStr(icLockHideCrosshair ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"LockFlickSwitch", toWStr(icLockFlickSwitch ? 1 : 0).c_str(), presetPath);
+    WritePrivateProfileStringW(L"InspectCard", L"LockRange", toWStr(icLockRange).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"FontScale", toWStr(static_cast<int>(inspectCardFontScale * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"Scale", toWStr(static_cast<int>(inspectCardScale * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"InspectCard", L"BodyFontScale", toWStr(static_cast<int>(icBodyFontScale * 100)).c_str(), presetPath);
@@ -2566,6 +2618,10 @@ void Settings::Save() {
     WritePrivateProfileStringW(L"StableMount", L"DisplayMode",       toWStr(smDisplayMode).c_str(),                   presetPath);
     WritePrivateProfileStringW(L"StableMount", L"LayoutOrientation", toWStr(smLayoutOrientation).c_str(),             presetPath);
     WritePrivateProfileStringW(L"StableMount", L"PortraitStyle", toWStr(smPortraitStyle).c_str(), presetPath);
+    WritePrivateProfileStringW(L"StableMount", L"PortraitSource", toWStr(smPortraitSource).c_str(), presetPath);
+    WritePrivateProfileStringW(L"StableMount", L"PortraitZoom", toWStr(static_cast<int>(smPortraitZoom * 100)).c_str(), presetPath);
+    WritePrivateProfileStringW(L"StableMount", L"PortraitFocusU", toWStr(static_cast<int>(smPortraitFocusU * 100)).c_str(), presetPath);
+    WritePrivateProfileStringW(L"StableMount", L"PortraitFocusV", toWStr(static_cast<int>(smPortraitFocusV * 100)).c_str(), presetPath);
     WritePrivateProfileStringW(L"StableMount", L"HaloHealthShare", toWStr(smHaloHealthShare).c_str(), presetPath);
     WritePrivateProfileStringW(L"StableMount", L"HaloThickness", toWStr(smHaloThickness).c_str(), presetPath);
     WritePrivateProfileStringW(L"StableMount", L"HaloGap", toWStr(smHaloGap).c_str(), presetPath);

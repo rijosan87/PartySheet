@@ -21,5 +21,7 @@ namespace ImGuiRenderer::SettingsUI {
     void RenderPlayerHUDEffectsSection(Settings* settings, const ImVec2& displaySize);
     void RenderHUDVisibilitySection(Settings* settings);
     void RenderScalingSection(Settings* settings);
+    bool PortraitSourcePicker(const char* label, int* source);
+    void PortraitFramingSliders(const char* idSuffix, float* zoom, float* focusU, float* focusV);
     void RenderEnemyHUDSection();
 }

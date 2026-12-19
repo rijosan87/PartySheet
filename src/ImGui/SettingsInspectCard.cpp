@@ -31,9 +31,34 @@ namespace ImGuiRenderer::SettingsUI {
             *value = static_cast<float>(percent) / 100.0f;
     }
 
-    static void BehaviorRows(Settings* settings)
+    static void InspectingPart(Settings* settings)
     {
+        PartHeader part{"Inspecting", "ICInspecting", true};
+        if (!part.open) return;
+
+        bool requireAlteration = settings->requireAlteration != 0;
+        if (ImGui::Checkbox("Require Alteration##ICReqAlt", &requireAlteration))
+            settings->requireAlteration = requireAlteration ? 1 : 0;
+        if (requireAlteration) {
+            ImGui::Indent(20);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::SliderFloat("##ICMagickaDrain", &settings->magickaDrainPerSecond, 0.0f, 10.0f,
+                               settings->magickaDrainPerSecond <= 0.0f ? "Magicka Drain Off" : "Magicka Drain %.1f per second");
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextDisabled("Alteration 15 shows base stats, 25 traits, 35 resistances and Know Your Enemy, 50 the relationship, 60 gold.");
+            ImGui::PopTextWrapPos();
+            ImGui::Unindent(20);
+        }
+
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICLookAtRange", &settings->icLookAtRange, 2000, 10000, "Look-at Range %d units");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("How far past the crosshair the Inspect key finds an actor.");
+
+        ImGui::Spacing();
         ImGui::Checkbox("Inspect Prompt##ICShowHint", &settings->icShowInspectHint);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Shows the Inspect key over whoever you look at.");
         if (settings->icShowInspectHint) {
             const SettingsWidgets::CheckItem hintItems[] = {
                 { "In Combat Too##ICHintInCombat",     &settings->icHintInCombat },
@@ -46,27 +71,37 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::Checkbox("Inspecting Marker##ICShowMarker", &settings->icShowInspectingMarker);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("A gem over the head of whoever the card shows, tinted by your relation to them.");
-
-        bool requireAlteration = settings->requireAlteration != 0;
-        if (ImGui::Checkbox("Require Alteration##ICReqAlt", &requireAlteration))
-            settings->requireAlteration = requireAlteration ? 1 : 0;
-        if (requireAlteration) {
-            ImGui::Indent(20);
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderInt("##ICReqAltLevel", &settings->requiredAlterationLevel, 0, 100, "Required Level %d");
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::SliderFloat("##ICMagickaDrain", &settings->magickaDrainPerSecond, 0.0f, 10.0f,
-                               settings->magickaDrainPerSecond <= 0.0f ? "Magicka Drain Off" : "Magicka Drain %.1f per second");
-            ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextDisabled("Alteration 15 shows base stats, 25 traits, 35 resistances and Know Your Enemy, 50 the relationship, 60 gold.");
-            ImGui::PopTextWrapPos();
-            ImGui::Unindent(20);
-        }
+        ImGui::Spacing();
     }
 
-    static void GeneralPart(Settings* settings, const ImVec2& displaySize)
+    static void TargetLockPart(Settings* settings)
     {
-        PartHeader part{"General", "ICGeneral", true};
+        PartHeader part{"Target Lock", "ICTargetLock", true};
+        if (!part.open) return;
+        ImGui::Checkbox("Enable##ICTargetLock", &settings->icTargetLock);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("The Target Lock key turns you and the camera to the enemy in view. Off makes the key do nothing.\nTDM's own lock takes over while it is on.");
+        if (!settings->icTargetLock) {
+            ImGui::Spacing();
+            return;
+        }
+        const SettingsWidgets::CheckItem lockItems[] = {
+            { "Non-Hostile Too##ICLockNonHostile", &settings->icLockNonHostile },
+            { "Lock Reticle##ICLockReticle",       &settings->icLockReticle },
+            { "Hide Crosshair##ICLockCrosshair",   &settings->icLockHideCrosshair },
+            { "Flick to Switch##ICLockFlick",      &settings->icLockFlickSwitch, "A quick mouse flick moves the lock to the next enemy on that side." },
+        };
+        SettingsWidgets::CheckboxGrid(lockItems, IM_ARRAYSIZE(lockItems));
+            ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::SliderInt("##ICLockRange", &settings->icLockRange, 1000, 5000, "Lock Range %d units");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("How far away you can lock on, how far before the lock drops, and how far a flick reaches.");
+        ImGui::Spacing();
+        }
+
+    static void CardPart(Settings* settings, const ImVec2& displaySize)
+    {
+        PartHeader part{"Card", "ICGeneral", true};
         if (!part.open) return;
         static const char* const kLayouts[] = { "Default", "Compact" };
         SettingsWidgets::SegmentedPicker("Card Layout##ICCardLayout", &settings->icCardLayout, kLayouts, 2);
@@ -76,10 +111,6 @@ namespace ImGuiRenderer::SettingsUI {
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::SliderInt("##ICPosY", &settings->inspectCardPosY, -1, static_cast<int>(displaySize.y),
                          settings->inspectCardPosY < 0 ? "Pos Y Center" : "Pos Y %d");
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        ImGui::SliderInt("##ICLookAtRange", &settings->icLookAtRange, 2000, 10000, "Look-at Range %d units");
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("How far past the crosshair the Inspect key finds an actor.");
 
         ImGui::Spacing();
         ImGui::TextDisabled("Show");
@@ -101,8 +132,6 @@ namespace ImGuiRenderer::SettingsUI {
         PartHeader part{"Background", "ICBackground", true};
         if (!part.open) return;
         ImGui::Checkbox("Custom BG##IC", &settings->icUseCustomBackground);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Use a background image instead of a solid color.");
         if (settings->icUseCustomBackground) {
             ImGui::SameLine();
             RenderBackgroundPicker("ICPickerPopup", settings->icBackgroundIndex, BackgroundManager::Type::Inspectcard);
@@ -189,13 +218,18 @@ namespace ImGuiRenderer::SettingsUI {
 
         ImGui::Spacing();
 
-        BehaviorRows(settings);
+        ImGui::Checkbox("Enable Inspect Card##IC", &settings->icEnabled);
         ImGui::Spacing();
-        GeneralPart(settings, displaySize);
+
+        if (settings->icEnabled) InspectingPart(settings);
+        TargetLockPart(settings);
+        if (settings->icEnabled) {
+            CardPart(settings, displaySize);
         BackgroundPart(settings);
         TextPart(settings);
         BarsPart(settings);
         ResistancesPart(settings);
+        }
 
         ImGui::Unindent(10);
     }

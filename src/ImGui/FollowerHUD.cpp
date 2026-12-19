@@ -10,6 +10,7 @@
 #include "../includes/Utils/HUDFlow.h"
 #include "../includes/Utils/BarRenderer.h"
 #include "../includes/Utils/ColorUtils.h"
+#include "../includes/Utils/DirectionArrow.h"
 #include "../includes/Utils/PathUtils.h"
 #include "../includes/Utils/LocationUtils.h"
 #include "../includes/LocalizationManager.h"
@@ -652,8 +653,6 @@ namespace FollowerHUD {
                 float rad = bearing - playerYaw;
                 while (rad >  3.14159265f) rad -= 6.28318530f;
                 while (rad < -3.14159265f) rad += 6.28318530f;
-                const float cosA = cosf(rad);
-                const float sinA = sinf(rad);
 
                 const float arrowSize = (std::max)(portraitSize * settings->hudArrowScale, ScalePx(10.0f));
                 const float margin = ScalePx(2.0f);
@@ -703,34 +702,9 @@ namespace FollowerHUD {
                         }
                     }
 
-                    const float h = arrowSize * 0.5f;
-                    auto rot = [&](float lx, float ly) {
-                        return ImVec2(center.x + lx * cosA - ly * sinA,
-                                      center.y + lx * sinA + ly * cosA);
-                    };
-                    const ImVec2 q_tl = rot(-h, -h);
-                    const ImVec2 q_tr = rot( h, -h);
-                    const ImVec2 q_br = rot( h,  h);
-                    const ImVec2 q_bl = rot(-h,  h);
-
-                    if (s_TexArrow) {
-                        const ImU32 arrowCol = IM_COL32(
-                            (settings->hudArrowTint >> 16) & 0xFF,
-                            (settings->hudArrowTint >>  8) & 0xFF,
-                             settings->hudArrowTint        & 0xFF,
-                            255);
-                        dl->AddImageQuad(reinterpret_cast<ImTextureID>(s_TexArrow),
-                                         q_tl, q_tr, q_br, q_bl,
-                                         ImVec2(0,0), ImVec2(1,0), ImVec2(1,1), ImVec2(0,1),
-                                         arrowCol);
-                    } else {
-                        const ImU32 col = IM_COL32(
-                            (settings->hudArrowTint >> 16) & 0xFF,
-                            (settings->hudArrowTint >>  8) & 0xFF,
-                             settings->hudArrowTint        & 0xFF,
-                            240);
-                        dl->AddTriangleFilled(rot(0.0f, -h), rot(-h * 0.75f, h * 0.6f), rot(h * 0.75f, h * 0.6f), col);
-                    }
+                    const ImU32 arrowCol = IM_COL32((settings->hudArrowTint >> 16) & 0xFF, (settings->hudArrowTint >> 8) & 0xFF,
+                                                    settings->hudArrowTint & 0xFF, s_TexArrow ? 255 : 240);
+                    DirectionArrow::Draw(dl, center, arrowSize, rad, reinterpret_cast<ImTextureID>(s_TexArrow), arrowCol);
                 }
 
                 if (settings->showDistanceMeters && arrowAllowedByLocation && meters > 10.0f) {
@@ -1790,7 +1764,7 @@ static void DrawCustomProgressBar(const char* label, float fraction, ImVec2 size
             RE::Actor* actor = allies[globalIdx];
             if (!IsActorValid(actor)) continue;
 
-            ID3D11ShaderResourceView* portrait = TextureManager::GetPortrait(actor);
+            ID3D11ShaderResourceView* portrait = TextureManager::GetPortrait(actor, Settings::GetSingleton()->hudPortraitSource);
             if (!portrait) continue;
 
             float alongCoin = static_cast<float>(k) * coinStep;
@@ -2073,7 +2047,7 @@ static void DrawCustomProgressBar(const char* label, float fraction, ImVec2 size
             const float portraitSize = ScalePx(static_cast<float>(settings->portraitSize));
             ID3D11ShaderResourceView* portrait = nullptr;
             if (settings->showPortrait) {
-                portrait = TextureManager::GetPortrait(actor);
+                portrait = TextureManager::GetPortrait(actor, settings->hudPortraitSource);
             }
             bool isTopMode = (settings->portraitAlignment == 1);
             

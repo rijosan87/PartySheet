@@ -94,6 +94,8 @@ namespace ImGuiRenderer::SettingsUI {
             ImGui::Indent(10);
             const char* offTip = "Click then press a key (hold Alt/Ctrl/Shift to bind it too), or Unbind to turn it off.";
             RenderBindRow(settings, "Inspect Card", "inspect", &settings->inspectCardHotkey, &settings->inspectCardModifier, true, offTip);
+            RenderBindRow(settings, "Target Lock", "targetlock", &settings->targetLockHotkey, &settings->targetLockModifier, true,
+                          "Locks the camera on the enemy you look at, press again to release. Click then press a key or Mouse 4/5, or Unbind to turn it off.");
             RenderBindRow(settings, "Settings Menu", "settings", &settings->menuSettingsKey, &settings->menuSettingsModifier);
             RenderBindRow(settings, "Party Sheet", "party", &settings->partySheetHotkey, &settings->partySheetModifier, true, offTip);
             RenderBindRow(settings, "Character Sheet", "charsheet", &settings->characterSheetHotkey, &settings->characterSheetModifier, true, offTip);

@@ -36,6 +36,7 @@ namespace EnemyTargetData {
         Vital           stamina;
         Vital           magicka;
         ResistVerdicts::Verdicts resists;
+        bool            resistsKnown = true;
         std::vector<Effect> effects;
         bool            boss = false;
     };

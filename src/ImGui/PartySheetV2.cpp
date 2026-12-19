@@ -12,6 +12,7 @@
 #include "../../includes/Settings.h"
 #include "../../includes/MenuUtils.h"
 #include "../../includes/TextureManager.h"
+#include "../../includes/Utils/PortraitCrop.h"
 #include "../../includes/SpellIconManager.h"
 #include "../../includes/ActorStats.h"
 #include "../../includes/Utils/EquipmentStatResolver.h"
@@ -27,6 +28,7 @@
 #include "../../includes/Utils/EffectAttribution.h"
 #include "../../includes/Utils/GearSwitcher.h"
 #include "../../includes/Utils/RecentEquips.h"
+#include "../../includes/Utils/StaticPortrait.h"
 #include "../../includes/UIAnimation.h"
 
 #include <imgui.h>
@@ -349,14 +351,15 @@ namespace PartySheetV2 {
         ImVec2 left  (cx - half, cy       );
 
         if (tex) {
+            const auto* cs = Settings::GetSingleton();
+            const auto crop = PortraitCrop::Make(cs->psPortraitZoom, cs->psPortraitFocusU, cs->psPortraitFocusV);
             dl->AddImageQuad(
                 reinterpret_cast<ImTextureID>(tex),
                 top, right, bottom, left,
-                ImVec2(0.5f, 0.0f),
-                ImVec2(1.0f, 0.5f),
-                ImVec2(0.5f, 1.0f),
-                ImVec2(0.0f, 0.5f)
-            );
+                PortraitCrop::Point(crop, 0.5f, 0.0f),
+                PortraitCrop::Point(crop, 1.0f, 0.5f),
+                PortraitCrop::Point(crop, 0.5f, 1.0f),
+                PortraitCrop::Point(crop, 0.0f, 0.5f));
         } else {
             dl->AddQuadFilled(top, right, bottom, left, IM_COL32(30, 30, 40, 200));
         }
@@ -496,7 +499,7 @@ namespace PartySheetV2 {
             float cy          = curY + half;
 
             auto* portrait = actor->IsPlayerRef() ? TextureManager::GetPlayerPortrait()
-                                                  : TextureManager::GetPortrait(actor);
+                                                  : TextureManager::GetPortrait(actor, Settings::GetSingleton()->psPortraitSource);
 
             if (isActive) {
                 DrawDiamondBorder(dl, cx, cy, half + 5.0f * sc,
@@ -1613,7 +1616,7 @@ namespace PartySheetV2 {
         [[maybe_unused]] const float portraitBottom = origin.y + size.y - traitBlockH - 64.0f * sc;
 
 #if 0
-        if (auto* portrait = TextureManager::GetPortrait(actor)) {
+        if (auto* portrait = TextureManager::GetPortrait(actor, Settings::GetSingleton()->psPortraitSource)) {
             float texW = 1.0f, texH = 1.0f;
             ID3D11Resource* res = nullptr;
             portrait->GetResource(&res);
@@ -3028,6 +3031,8 @@ namespace PartySheetV2 {
         const float hintX = origin.x + size.x - padX - hintSz.x;
         dl->AddText(ImVec2(hintX, textY), kTheme.textMuted, hint);
 
+        float pauseLeftX = hintX;
+
         {
             auto* set = Settings::GetSingleton();
             static std::string s_pauseLabel;
@@ -3052,6 +3057,31 @@ namespace PartySheetV2 {
             const float r  = trackH * 0.5f - 2.0f * sc;
             const float kx = on ? tMax.x - trackH * 0.5f : tMin.x + trackH * 0.5f;
             dl->AddCircleFilled(ImVec2(kx, centerY), r, on ? IM_COL32(255, 255, 255, 235) : IM_COL32(255, 255, 255, 120));
+            pauseLeftX = lblX;
+        }
+
+        if (PartySheetV2Camera::IsActive()) {
+            auto subject = PartySheetV2Camera::ShownSubject().get();
+            auto* set = Settings::GetSingleton();
+            const bool usesStatic = subject && (subject->IsPlayerRef()
+                ? set->phPortraitStatic
+                : set->psPortraitSource != static_cast<int>(TextureManager::PortraitSource::Images));
+            if (usesStatic) {
+                static std::string s_retakeLabel, s_retakingLabel;
+                if (s_retakeLabel.empty()) {
+                    s_retakeLabel   = LocalizationManager::Get("PartySheetV2.RetakePortrait");
+                    s_retakingLabel = LocalizationManager::Get("PartySheetV2.RetakingPortrait");
+                }
+                const bool pending = StaticPortrait::IsRetakePending(StaticPortrait::KeyOf(subject.get()));
+                const std::string& label = pending ? s_retakingLabel : s_retakeLabel;
+                const ImVec2 lblSz = ImGui::CalcTextSize(label.c_str());
+                const float  lblX  = pauseLeftX - divW * 2.0f - lblSz.x;
+                ImGui::SetCursorScreenPos(ImVec2(lblX, textY));
+                if (ImGui::InvisibleButton("##psv2_retake", lblSz) && !pending)
+                    StaticPortrait::Retake(subject.get());
+                const bool hov = ImGui::IsItemHovered();
+                dl->AddText(ImVec2(lblX, textY), (hov || pending) ? kTheme.accent : kTheme.textMuted, label.c_str());
+            }
         }
 
         ImGui::SetWindowFontScale(1.0f);

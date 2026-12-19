@@ -3,6 +3,7 @@
 #include "../includes/BackgroundManager.h"
 #include "../includes/LivePortraitsBridge.h"
 #include "../includes/Settings.h"
+#include "../includes/Utils/StaticPortrait.h"
 #include <RE/Skyrim.h>
 #include <DirectXTex.h>
 #include <algorithm>
@@ -331,11 +332,21 @@ namespace TextureManager {
         return nameHasBolt || !hasNonBoltFlag;
     }
 
+    static ID3D11ShaderResourceView* TryStaticPortrait(RE::Actor* actor) {
+        if (auto srv = StaticPortrait::Find(actor)) return srv;
+        const std::string key = StaticPortrait::KeyOf(actor);
+        if (key.empty() || key.starts_with("ref-")) return nullptr;
+        return TryLoadPortrait("Auto\\" + key);
+    }
+
     ID3D11ShaderResourceView* GetPlayerPortrait() {
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) return nullptr;
         if (Settings::GetSingleton()->phPortraitLive) {
             if (auto* live = LivePortraitsBridge::GetPortrait(player)) return live;
+        }
+        if (Settings::GetSingleton()->phPortraitStatic) {
+            if (auto* captured = TryStaticPortrait(player)) return captured;
         }
         const int pickedIndex = Settings::GetSingleton()->phPortraitIndex;
         if (pickedIndex > 0) {
@@ -344,13 +355,18 @@ namespace TextureManager {
         }
         return GetPortrait(player);
     }
-    
-    ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor) {
+
+    ID3D11ShaderResourceView* GetPortrait(RE::Actor* actor, PortraitSource source) {
         if (!actor) return nullptr;
 
-        // Live Portraits (optional): falls through to the image portraits while LP builds or is off.
-        if (const auto* s = Settings::GetSingleton(); actor->IsPlayerRef() ? s->phPortraitLive : s->livePortraitsParty) {
+        if (source == PortraitSource::Live) {
             if (auto* live = LivePortraitsBridge::GetPortrait(actor)) return live;
+        }
+
+        const bool staticWanted = actor->IsPlayerRef() ? Settings::GetSingleton()->phPortraitStatic
+                                                       : source != PortraitSource::Images;
+        if (staticWanted) {
+            if (auto srv = TryStaticPortrait(actor)) return srv;
         }
         
         std::string name = actor->GetDisplayFullName();
@@ -378,6 +394,14 @@ namespace TextureManager {
         
         auto race = actor->GetRace();
         std::string raceName = race ? ToLower(race->GetFullName()) : "";
+        std::string raceKey;
+        if (race) {
+            if (auto* raceFile = race->GetFile(0)) {
+                char buf[256];
+                snprintf(buf, sizeof(buf), "%s-0x%X", std::string(raceFile->GetFilename()).c_str(), race->GetLocalFormID() & 0x00FFFFFF);
+                raceKey = buf;
+            }
+        }
         
         auto actorBase = actor->GetActorBase();
         bool isMale = actorBase ? (actorBase->GetSex() == RE::SEX::kMale) : true;
@@ -393,11 +417,15 @@ namespace TextureManager {
         bool isSummonedActor = actor->IsSummoned() || actor->IsCommandedActor();
         
         if (isSummonedActor || isCreature) {
+            if (!raceKey.empty()) {
+                if (auto srv = TryLoadPortrait(raceKey)) return srv;
+            }
             if (!raceName.empty() && IsASCII(raceName)) {
                 if (!isMale) {
                     if (auto srv = TryLoadPortrait("summon female " + raceName)) return srv;
                 }
                 if (auto srv = TryLoadPortrait("summon " + raceName)) return srv;
+                if (auto srv = TryLoadPortrait(raceName)) return srv;
             }
             if (auto srv = TryLoadPortrait("summon")) return srv;
             return TryLoadPortrait("default");
@@ -413,6 +441,10 @@ namespace TextureManager {
                     if (auto srv = TryLoadPortrait(className)) return srv;
                 }
              }
+        }
+
+        if (!raceKey.empty()) {
+            if (auto srv = TryLoadPortrait(raceKey)) return srv;
         }
 
         if (!raceName.empty() && IsASCII(raceName)) {
@@ -484,8 +516,6 @@ namespace TextureManager {
             char pluginFormIdStr[256];
             snprintf(pluginFormIdStr, sizeof(pluginFormIdStr), "%s-0x%X", pluginName.c_str(), localFormID);
             if (auto srv = TryLoadItemIcon(pluginFormIdStr)) return srv;
-        } else {
-            logger::info("  P2 SKIPPED: GetFile(0) is null");
         }
         
         char formIdStr[16];

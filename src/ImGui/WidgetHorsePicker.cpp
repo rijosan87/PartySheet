@@ -4,6 +4,7 @@
 #include "../../includes/Settings.h"
 #include "../../includes/MenuUtils.h"
 #include "../../includes/TextureManager.h"
+#include "../../includes/Utils/PortraitCrop.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/LocalizationManager.h"
 
@@ -152,9 +153,11 @@ namespace WidgetHorsePicker {
             const ImVec2 pMin(rowMin.x + pad, rowMin.y + pad);
             const ImVec2 pMax(pMin.x + portSz, pMin.y + portSz);
             const ImU32 imgTint = rowDisabled ? IM_COL32(255, 255, 255, 110) : IM_COL32_WHITE;
-            if (auto* portrait = TextureManager::GetPortrait(rec.actorPtr)) {
+            if (auto* portrait = TextureManager::GetPortrait(rec.actorPtr, Settings::GetSingleton()->smPortraitSource)) {
+                const auto* cs = Settings::GetSingleton();
+                const auto crop = PortraitCrop::Make(cs->smPortraitZoom, cs->smPortraitFocusU, cs->smPortraitFocusV);
                 dl->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), pMin, pMax,
-                                    ImVec2(0, 0), ImVec2(1, 1), imgTint, portSz * 0.5f);
+                                    crop.uv0, crop.uv1, imgTint, portSz * 0.5f);
             } else {
                 dl->AddCircleFilled(ImVec2((pMin.x + pMax.x) * 0.5f, (pMin.y + pMax.y) * 0.5f),
                                     portSz * 0.5f, IM_COL32(60, 60, 60, 255));

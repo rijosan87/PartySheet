@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # Set your project name. This will be the name of your SKSE .dll file.
-project(SkyrimPartySheet VERSION 4.0.4 LANGUAGES CXX)
+project(SkyrimPartySheet VERSION 4.0.5 LANGUAGES CXX)
 
 #
 # YOU DO NOT NEED TO EDIT ANYTHING BELOW HERE
@@ -121,15 +121,21 @@ add_commonlibsse_plugin(${PROJECT_NAME} MINIMUM_SKSE_VERSION 2.0.17 SOURCES
     src/Utils/HudPanel.cpp
     src/Utils/EnemyKind.cpp
     src/Utils/ResistVerdicts.cpp
+    src/Utils/EnemyKnowledge.cpp
     src/Utils/VanillaEnemyBar.cpp
     src/ImGui/EnemyTargetSettings.cpp
     src/ImGui/EnemyTargetData.cpp
     src/ImGui/EnemyTargetFrame.cpp
     src/ImGui/SettingsEnemyTarget.cpp
+    src/ImGui/SettingsPortraits.cpp
     src/Utils/EnemyScan.cpp
     src/Utils/EnemyList.cpp
+    src/Utils/InspectCameraLock.cpp
+    src/Utils/TargetFocus.cpp
     src/Utils/EnemyEvents.cpp
     src/Utils/TargetPicker.cpp
+    src/Utils/StaticPortrait.cpp
+    src/Utils/PhantasmStills.cpp
     src/Utils/CombatTarget.cpp
     src/ImGui/WidgetStableMount.cpp
     src/ImGui/WidgetHorsePicker.cpp

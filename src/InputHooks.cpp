@@ -12,7 +12,12 @@
 #include "../includes/ImGui/InspectCard.h"
 #include "../includes/ImGui/WidgetHorsePicker.h"
 #include "../includes/InputHandler.h"
+#include "../includes/Utils/InspectCameraLock.h"
+#include "../includes/MenuUtils.h"
 #include <imgui.h>
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
 
@@ -49,7 +54,27 @@ namespace InputHooks {
         return false;
     }
 
+    static void SwallowLockedMouseLook(RE::InputEvent** a_events) {
+        if (!a_events || !*a_events || !InspectCameraLock::IsTurning() || MenuUtils::IsBlockingMenuOpen()) return;
+        if (ImGuiRenderer::IsVisible() || PartySheetV2::IsVisible()) return;
+        RE::InputEvent* prev = nullptr;
+        RE::InputEvent* curr = *a_events;
+        while (curr) {
+            RE::InputEvent* next = curr->next;
+            if (curr->eventType == RE::INPUT_EVENT_TYPE::kMouseMove) {
+                auto* move = static_cast<RE::MouseMoveEvent*>(curr);
+                if (InspectCameraLock::OnMouseMove(move->mouseInputX, move->mouseInputY)) RE::PlaySound("UIMenuFocus");
+                if (prev) prev->next = next;
+                else *a_events = next;
+            } else {
+                prev = curr;
+            }
+            curr = next;
+        }
+    }
+
     static void Hook_ProcessInputQueue(RE::BSTEventSource<RE::InputEvent*>* a_source, RE::InputEvent** a_events) {
+        SwallowLockedMouseLook(a_events);
         const bool hasCharEventThisQueue = HasCharEventInQueue(a_events);
 
         bool partySheetVisible = PartySheet::IsVisible();
@@ -100,6 +125,15 @@ namespace InputHooks {
                             if (idCode == 8 || idCode == 9)
                                 ImGuiRenderer::AddScrollDelta(idCode == 8 ? 1.0f : -1.0f);
                         }
+                    }
+                    else if (btn && g_hkCaptureCb && btn->GetDevice() == RE::INPUT_DEVICE::kMouse && btn->IsDown() &&
+                             (btn->GetIDCode() == 3 || btn->GetIDCode() == 4)) {
+                        shouldConsume = true;
+                        constexpr uint32_t kMouseKeycodeBase = 256;
+                        logger::debug("[HotkeyDbg] CAPTURED mouse button {} -> firing callback", btn->GetIDCode());
+                        auto cb = std::move(g_hkCaptureCb);
+                        g_hkCaptureCb = nullptr;
+                        cb(kMouseKeycodeBase + btn->GetIDCode());
                     }
                     else if (btn && btn->GetDevice() == RE::INPUT_DEVICE::kKeyboard && btn->IsDown()) {
                         uint32_t scancode = btn->GetIDCode();

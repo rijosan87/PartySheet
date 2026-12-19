@@ -8,6 +8,7 @@
 #include "../../includes/MenuUtils.h"
 #include "../../includes/Settings.h"
 #include "../../includes/TextureManager.h"
+#include "../../includes/Utils/PortraitCrop.h"
 #include "../../includes/BackgroundManager.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/HorseRegistry.h"
@@ -28,6 +29,11 @@
 
 namespace WidgetStableMount {
     namespace {
+        PortraitCrop::Rect MountCrop()
+        {
+            const auto* s = Settings::GetSingleton();
+            return PortraitCrop::Make(s->smPortraitZoom, s->smPortraitFocusU, s->smPortraitFocusV);
+        }
         std::vector<RE::ActorHandle> g_CachedMounts;
         RE::FormID g_LastRiddenFormID = 0;
         bool g_ForceStableMountPos = true;
@@ -143,6 +149,33 @@ namespace WidgetStableMount {
             }
 
             g_IsImmersiveCompatActive = g_IsImmersiveHorsesLoaded;
+        }
+
+        constexpr RE::FormID kCHMainQuestID = 0x020329;
+        constexpr RE::FormID kCHHorseSackRefID = 0x01CD40;
+        constexpr std::uint32_t kCHHorseAliasID = 1;
+
+        float GetConvenientHorsesSackWeight(RE::Actor* mount)
+        {
+            static bool lookupDone = false;
+            static RE::TESQuest* chMainQuest = nullptr;
+            static RE::TESObjectREFR* horseSack = nullptr;
+            if (!lookupDone) {
+                lookupDone = true;
+                if (auto* dataHandler = RE::TESDataHandler::GetSingleton()) {
+                    chMainQuest = dataHandler->LookupForm<RE::TESQuest>(kCHMainQuestID, "Convenient Horses.esp");
+                    horseSack = dataHandler->LookupForm<RE::TESObjectREFR>(kCHHorseSackRefID, "Convenient Horses.esp");
+                }
+                logger::info("StableMount: Convenient Horses sack {}", horseSack ? "found" : "not found");
+            }
+            if (!chMainQuest || !horseSack || !mount) return 0.0f;
+
+            auto it = chMainQuest->refAliasMap.find(kCHHorseAliasID);
+            if (it == chMainQuest->refAliasMap.end()) return 0.0f;
+            auto chHorse = it->second.get();
+            if (!chHorse || chHorse.get() != mount) return 0.0f;
+
+            return horseSack->GetWeightInContainer();
         }
 
         std::vector<RE::NiPointer<RE::Actor>> ResolveMounts()
@@ -344,6 +377,7 @@ namespace WidgetStableMount {
 
                 float carryCurrent = mount->GetWeightInContainer();
                 if (carryCurrent <= 0.0f) carryCurrent = avo->GetActorValue(RE::ActorValue::kInventoryWeight);
+                carryCurrent += GetConvenientHorsesSackWeight(mount.get());
                 float carryBase = avo->GetBaseActorValue(RE::ActorValue::kCarryWeight);
                 float carryPerm = mount->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kPermanent, RE::ActorValue::kCarryWeight);
                 float carryTemp = mount->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kTemporary, RE::ActorValue::kCarryWeight);
@@ -381,9 +415,9 @@ namespace WidgetStableMount {
                     const ImVec2 center(origin.x + width * 0.5f, origin.y + ringSize * 0.5f);
                     const ImVec2 pMin(center.x - portraitSize * 0.5f, center.y - portraitSize * 0.5f);
                     const ImVec2 pMax(center.x + portraitSize * 0.5f, center.y + portraitSize * 0.5f);
-                    if (auto* portrait = TextureManager::GetPortrait(mount.get()))
+                    if (auto* portrait = TextureManager::GetPortrait(mount.get(), Settings::GetSingleton()->smPortraitSource))
                         drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), pMin, pMax,
-                            ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, portraitSize * 0.5f);
+                            MountCrop().uv0, MountCrop().uv1, IM_COL32_WHITE, portraitSize * 0.5f);
                     else
                         drawList->AddCircleFilled(center, portraitSize * 0.5f, IM_COL32(30, 30, 30, 255));
                     if (hpPct < 0.8f) {
@@ -493,8 +527,8 @@ namespace WidgetStableMount {
                     }
 
                     drawList->AddRectFilled(p, ImVec2(p.x + boxSize, p.y + boxSize), IM_COL32(20, 20, 20, 255), radius);
-                    if (auto* portrait = TextureManager::GetPortrait(mount.get())) {
-                        drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), p, ImVec2(p.x + boxSize, p.y + boxSize), ImVec2(0,0), ImVec2(1,1), IM_COL32_WHITE, radius);
+                    if (auto* portrait = TextureManager::GetPortrait(mount.get(), Settings::GetSingleton()->smPortraitSource)) {
+                        drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), p, ImVec2(p.x + boxSize, p.y + boxSize), MountCrop().uv0, MountCrop().uv1, IM_COL32_WHITE, radius);
                     }
                     if (mountLowHealth) {
                         drawList->AddRectFilled(p, ImVec2(p.x + boxSize, p.y + boxSize), combatBorderColor, radius);
@@ -578,7 +612,7 @@ namespace WidgetStableMount {
                         combatBorderColor = IM_COL32(255, 0, 0, static_cast<int>(alpha * 255));
                     }
 
-                    if (auto* portrait = TextureManager::GetPortrait(mount.get())) {
+                    if (auto* portrait = TextureManager::GetPortrait(mount.get(), Settings::GetSingleton()->smPortraitSource)) {
                         ImDrawList* drawList = ImGui::GetWindowDrawList();
                         ImVec2 p = ImGui::GetCursorScreenPos();
                         float radius = ScalePx(static_cast<float>(settings->smPortraitBorderRadius));
@@ -587,7 +621,7 @@ namespace WidgetStableMount {
                             IM_COL32((settings->smPortraitBorderColor >> 16) & 0xFF, (settings->smPortraitBorderColor >> 8) & 0xFF, settings->smPortraitBorderColor & 0xFF, (settings->smPortraitBorderColor >> 24) & 0xFF);
 
                         if (settings->smLayoutOrientation == 0) {
-                            drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), ImVec2(0,0), ImVec2(1,1), IM_COL32_WHITE, radius);
+                            drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), MountCrop().uv0, MountCrop().uv1, IM_COL32_WHITE, radius);
                             if (mountLowHealth) drawList->AddRectFilled(p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), combatBorderColor, radius);
                             if (borderW > 0.0f) drawList->AddRect(p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), bCol, radius, 0, borderW);
                             ImGui::Dummy(ImVec2(actualPortraitSize, actualPortraitSize));
@@ -595,7 +629,7 @@ namespace WidgetStableMount {
                         } else {
                             float indent = (barWidth - actualPortraitSize) * 0.5f;
                             if (indent > 0) p.x += indent;
-                            drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), ImVec2(0,0), ImVec2(1,1), IM_COL32_WHITE, radius);
+                            drawList->AddImageRounded(reinterpret_cast<ImTextureID>(portrait), p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), MountCrop().uv0, MountCrop().uv1, IM_COL32_WHITE, radius);
                             if (mountLowHealth) drawList->AddRectFilled(p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), combatBorderColor, radius);
                             if (borderW > 0.0f) drawList->AddRect(p, ImVec2(p.x + actualPortraitSize, p.y + actualPortraitSize), bCol, radius, 0, borderW);
                             ImGui::Dummy(ImVec2(barWidth, actualPortraitSize));
@@ -811,6 +845,8 @@ namespace WidgetStableMount {
                     if (SettingsWidgets::SegmentedPicker("Layout Orientation##smLO", &settings->smLayoutOrientation, orientItems, 2)) g_ForceStableMountPos = true;
                     const char* portraitItems[] = { "Card", "Top Style", "Halo" };
                     if (SettingsWidgets::SegmentedPicker("Portrait Style##smPSy", &settings->smPortraitStyle, portraitItems, 3)) g_ForceStableMountPos = true;
+                    ImGuiRenderer::SettingsUI::PortraitSourcePicker("Portrait Source##smPortraitSource", &settings->smPortraitSource);
+                    ImGuiRenderer::SettingsUI::PortraitFramingSliders("sm", &settings->smPortraitZoom, &settings->smPortraitFocusU, &settings->smPortraitFocusV);
                 }
                 if (ImGui::BeginTable("SMLayout", 2, ImGuiTableFlags_SizingFixedFit)) {
                     ImGui::TableSetupColumn("Label",  ImGuiTableColumnFlags_WidthFixed, 160.0f);

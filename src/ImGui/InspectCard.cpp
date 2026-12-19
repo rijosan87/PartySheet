@@ -18,6 +18,7 @@
 #include <imgui_impl_dx11.h>
 #include <imgui_impl_win32.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <array>
 #include <cctype>
@@ -337,6 +338,40 @@ namespace InspectCard {
     static constexpr float TIER_SOCIAL = 50.0f;
     static constexpr float TIER_GOLD = 60.0f;
 
+    EnemyKnowledge::Stage CurrentRevealStage() {
+        if (Settings::GetSingleton()->requireAlteration == 0) return EnemyKnowledge::Stage::None;
+        const float alteration = GetPlayerAlteration();
+        if (alteration >= TIER_RESISTS) return EnemyKnowledge::Stage::Resists;
+        if (alteration >= TIER_TRAITS) return EnemyKnowledge::Stage::Traits;
+        if (alteration >= TIER_STATS) return EnemyKnowledge::Stage::Stats;
+        return EnemyKnowledge::Stage::Basic;
+    }
+
+    static std::atomic<RE::FormID> s_learnedID{ 0 };
+    static std::atomic<bool>       s_learnedQueued{ false };
+    static RE::FormID              s_learnedAskedFor = 0;
+    static std::chrono::steady_clock::time_point s_learnedAskedAt{};
+
+    static bool TypeLearned(RE::Actor* actor) {
+        const RE::FormID id = actor->GetFormID();
+        const auto now = std::chrono::steady_clock::now();
+        if ((id != s_learnedAskedFor || now - s_learnedAskedAt >= std::chrono::seconds(1)) && !s_learnedQueued.exchange(true)) {
+            s_learnedAskedFor = id;
+            s_learnedAskedAt = now;
+            auto* tasks = SKSE::GetTaskInterface();
+            if (!tasks) {
+                s_learnedQueued = false;
+            } else {
+                tasks->AddTask([handle = actor->GetHandle(), id]() {
+                    const auto target = handle.get();
+                    s_learnedID = target && EnemyKnowledge::IsLearned(target.get()) ? id : 0;
+                    s_learnedQueued = false;
+                });
+            }
+        }
+        return s_learnedID.load() == id;
+    }
+
     struct CardFrame {
         RE::Actor* actor;
         Settings* settings;
@@ -344,6 +379,7 @@ namespace InspectCard {
         const ActorStats& stats;
         float scale;
         float playerAlt;
+        bool resistsRevealed;
         float contentWidth;
         bool textureBackground;
     };
@@ -637,11 +673,11 @@ namespace InspectCard {
     static void DrawResistances(const CardFrame& c) {
         DrawSectionRule(c.contentWidth);
         ImGui::SetWindowFontScale(c.scale);
-        DrawResistGrid(c, c.avo && c.playerAlt >= TIER_RESISTS);
+        DrawResistGrid(c, c.avo && c.resistsRevealed);
     }
 
     static void DrawKyeBreakdown(const CardFrame& c) {
-        if (!c.settings->icShowKYEResists || c.playerAlt < TIER_RESISTS || !InspectCardKYE::IsKYE2Loaded())
+        if (!c.settings->icShowKYEResists || !c.resistsRevealed || !InspectCardKYE::IsKYE2Loaded())
             return;
         const float scale = c.scale;
         const float cardContentWidth = c.contentWidth;
@@ -1018,7 +1054,7 @@ namespace InspectCard {
         ImGui::SetWindowFontScale(c.scale * c.settings->icBodyFontScale);
         const float s = c.scale;
         const float iconSize = static_cast<float>(c.settings->inspectCardResistIconSize) * s * 0.75f;
-        if (!c.avo || c.playerAlt < TIER_RESISTS) {
+        if (!c.avo || !c.resistsRevealed) {
             DrawUnknownResists(s, iconSize);
             ImGui::SetWindowFontScale(s);
             return;
@@ -1142,8 +1178,10 @@ namespace InspectCard {
         PlaceCardWindow(*settings);
         ID3D11ShaderResourceView* bgTexture = BeginCardWindow(*settings, scale);
         DrawCardBackground(bgTexture);
+        const float playerAlt = GetPlayerAlteration();
+        const bool  resistsRevealed = playerAlt >= TIER_RESISTS || TypeLearned(g_TargetActor);
         const CardFrame card{ g_TargetActor, settings, g_TargetActor->AsActorValueOwner(), targetStats,
-                              scale, GetPlayerAlteration(), contentWidth, bgTexture != nullptr };
+                              scale, playerAlt, resistsRevealed, contentWidth, bgTexture != nullptr };
 
         if (settings->icCardLayout == kLayoutCompact) {
             DrawRelationStrip(card);

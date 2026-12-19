@@ -6,6 +6,7 @@
 #include "../../includes/Utils/EnemyScan.h"
 #include "../../includes/Utils/HudItem.h"
 #include "../../includes/Utils/HUDDraw.h"
+#include "../../includes/Utils/TargetFocus.h"
 #include "../../includes/InputHandler.h"
 #include "../../includes/LocalizationManager.h"
 #include "../../includes/MenuUtils.h"
@@ -24,8 +25,6 @@
 #include <chrono>
 #include <cstring>
 #include <mutex>
-
-RE::Actor* GetLockedTargetFromTrueHUD(RE::ActorHandle a_current, bool a_forceFresh);
 
 namespace InspectHint {
 
@@ -64,14 +63,12 @@ namespace InspectHint {
         bool PlayerCanInspect(const Settings& a_settings, RE::PlayerCharacter* a_player)
         {
             if (a_settings.requireAlteration != 1) return true;
-            auto* values = a_player->AsActorValueOwner();
-            if (values->GetActorValue(RE::ActorValue::kAlteration) < static_cast<float>(a_settings.requiredAlterationLevel)) return false;
-            return values->GetActorValue(RE::ActorValue::kMagicka) > 0.0f;
+            return a_player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kMagicka) > 0.0f;
         }
 
         bool HintAllowed(const Settings& a_settings, RE::PlayerCharacter* a_player)
         {
-            if (!a_settings.icShowInspectHint || a_settings.inspectCardHotkey < 1) return false;
+            if (!a_settings.icEnabled || !a_settings.icShowInspectHint || a_settings.inspectCardHotkey < 1) return false;
             if (InspectCard::IsVisible() || MenuUtils::IsBlockingMenuOpen()) return false;
             if (PartySheetAPI::IsHotkeySuppressedInternal(PartySheetAPI::Panel::InspectCard)) return false;
             if (PlayerStatus::GetTransformState() != PlayerStatus::TransformState::None) return false;
@@ -125,10 +122,11 @@ namespace InspectHint {
             const auto now = Clock::now();
             if (now - s_lastPick >= kPickInterval) {
                 s_lastPick = now;
-                const RE::ActorHandle current = target;
                 target = {};
-                if (settings && player && HintAllowed(*settings, player)) {
-                    RE::Actor* actor = GetLockedTargetFromTrueHUD(current, false);
+                const TargetFocus::Focus focus = TargetFocus::Get();
+                if (settings && player && focus.source == TargetFocus::Source::Aim && HintAllowed(*settings, player)) {
+                    const RE::NiPointer<RE::Actor> held = focus.actor.get();
+                    RE::Actor* actor = held.get();
                     EnemyScan::Enemy unused;
                     if (actor && (settings->icHintNonHostile ? !actor->IsDead() : EnemyScan::ReadEnemy(actor, player, unused)))
                         target = actor->GetHandle();

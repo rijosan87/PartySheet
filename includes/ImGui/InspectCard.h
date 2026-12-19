@@ -5,6 +5,8 @@
 
 #include <RE/Skyrim.h>
 
+#include "../Utils/EnemyKnowledge.h"
+
 namespace InspectCard {
     void Init();
     void Toggle();
@@ -19,4 +21,6 @@ namespace InspectCard {
     void SetTargetActor(RE::Actor* actor);
 
     std::uint32_t MarkerColor(RE::Actor* actor);
+
+    EnemyKnowledge::Stage CurrentRevealStage();
 }

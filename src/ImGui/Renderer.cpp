@@ -1,6 +1,9 @@
 #include "../../includes/Utils/SurvivalState.h"
 #include "../../includes/Utils/EnemyList.h"
 #include "../../includes/Utils/CombatTarget.h"
+#include "../../includes/Utils/StaticPortrait.h"
+#include "../../includes/Utils/InspectCameraLock.h"
+#include "../../includes/Utils/TargetFocus.h"
 #include "../../includes/ImGui/Renderer.h"
 #include "../../includes/InputHandler.h"
 #include "../../includes/ImGui/FollowerHUD.h"
@@ -176,7 +179,7 @@ namespace ImGuiRenderer {
     }
     
     void ImGuiRenderer::RenderBackgroundPicker(const char* popupId, int& currentIndex, BackgroundManager::Type type) {
-        std::string bgLabel = "Image " + std::to_string(currentIndex);
+        std::string bgLabel = currentIndex == 0 ? std::string("Default") : "Image " + std::to_string(currentIndex);
         
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.26f, 0.59f, 0.98f, 0.8f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.26f, 0.59f, 0.98f, 1.0f));
@@ -594,6 +597,13 @@ namespace ImGuiRenderer {
 
             PerfStats::BeginFrame();
 
+            if (g_Initialized) {
+                PerfStats::PerfZone zone("Snapshot frame step");
+                StaticPortrait::Tick();
+                StaticPortrait::OnFrame(reinterpret_cast<ID3D11DeviceContext*>(
+                    RE::BSGraphics::Renderer::GetSingleton()->GetRuntimeData().context));
+            }
+
             if (g_Initialized) PatchImGuiSamplerOnce();
 
             {
@@ -979,10 +989,12 @@ namespace ImGuiRenderer {
             }
 
             if (!g_MenuVisible && g_Initialized) {
+                TargetFocus::Tick();
                 SurvivalState::Tick();
                 EnemyList::Tick();
                 CombatTarget::Tick();
                 EnemyTargetData::Tick();
+                InspectCameraLock::Tick();
                 InspectHint::Tick();
                 InspectCard::Tick();
                 
@@ -1036,6 +1048,7 @@ namespace ImGuiRenderer {
                         PerfStats::EndPHEquip();
 
                         InspectHint::Render();
+                        InspectCameraLock::Render();
 
                         if (InspectCard::IsVisible()) {
                             InspectCard::Render();
@@ -1081,7 +1094,11 @@ namespace ImGuiRenderer {
                         PlayerHUDDisease::RenderHUD();
                         if (PerfStats::g_Enabled) ++PerfStats::g_Current.imguiRenderPasses;
 
+                        {
+                            PerfStats::PerfZone zone("Enemy HUD");
+
                         EnemyTargetFrame::RenderHUD();
+                        }
                         if (PerfStats::g_Enabled) ++PerfStats::g_Current.imguiRenderPasses;
                     }
                 }
@@ -1257,6 +1274,7 @@ namespace ImGuiRenderer {
 
         REL::Relocation<std::uintptr_t> present_target{ RELOCATION_ID(75461, 77246) };
         PostDisplay::func = trampoline.write_call<5>(present_target.address() + 0x9, PostDisplay::thunk);
+        StaticPortrait::InstallPreUICapture();
 
         logger::info("ImGui Present hook installed successfully");
     }

@@ -14,7 +14,7 @@
 #include "../includes/Utils/EnemyKind.h"
 #include "../includes/Utils/EnemyEvents.h"
 #include "../includes/Utils/CombatTarget.h"
-#include "../includes/Utils/TargetPicker.h"
+#include "../includes/Utils/TargetFocus.h"
 
 #include "BuildInfo.h"
 
@@ -35,6 +35,7 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include "../includes/QuickHeal.h"
 #include "../includes/Utils/GearCatalog.h"
 #include "../includes/Utils/FollowerCombatHold.h"
+#include "../includes/Utils/EnemyKnowledge.h"
 #include "../includes/MenuFrameworkPage.h"
 #include "../includes/Utils/RecentEquips.h"
 #include "../includes/InputHooks.h"
@@ -52,10 +53,11 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include "../includes/PlayerStatus.h"
 #include "../includes/PNGIIBridge.h"
 #include "../includes/LivePortraitsBridge.h"
+#include "../includes/Utils/StaticPortrait.h"
+#include "../includes/Utils/PhantasmStills.h"
+#include "../includes/Utils/InspectCameraLock.h"
 #include "../includes/HUDVisibility.h"
 #include "../includes/PartySheetStateAPIInternal.h"
-
-static TDM_API::IVTDM1* g_tdm = nullptr;
 
 static void PlayUISound(const char* editorID) {
     auto settings = Settings::GetSingleton();
@@ -82,81 +84,11 @@ static void PlayUISound(const char* editorID) {
 }
 
 static void InitTDMAPI() {
-    void* api = TDM_API::RequestPluginAPI(TDM_API::InterfaceVersion::V1);
-    if (api) {
-        g_tdm = reinterpret_cast<TDM_API::IVTDM1*>(api);
+    if (TDM_API::RequestPluginAPI(TDM_API::InterfaceVersion::V1)) {
         logger::info("TDM API acquired");
     } else {
         logger::warn("TDM API not available");
     }
-}
-
-static RE::Actor* GetCurrentTDMTarget() {
-    if (!g_tdm) {
-        return nullptr;
-    }
-
-    auto handle = g_tdm->GetCurrentTarget();
-    if (!handle) {
-        return nullptr;
-    }
-
-    auto actor = handle.get().get();
-    return actor ? actor->As<RE::Actor>() : nullptr;
-}
-
-static RE::Actor* GetCrosshairTarget() {
-    auto cross = RE::CrosshairPickData::GetSingleton();
-    if (!cross) {
-        return nullptr;
-    }
-
-    auto ref = cross->target.get();
-    if (!ref) {
-        return nullptr;
-    }
-
-    return ref->As<RE::Actor>();
-}
-
-namespace InspectAim {
-    constexpr float kDefaultDistance = 3000.0f;
-    constexpr float kMaxAngleDegrees = 20.0f;
-    constexpr auto kRepickInterval = std::chrono::milliseconds(100);
-
-    RE::ActorHandle                       s_lastPick;
-    std::chrono::steady_clock::time_point s_lastPickTime{};
-
-    RE::Actor* Pick(RE::ActorHandle a_current, bool a_forceFresh)
-    {
-        const auto now = std::chrono::steady_clock::now();
-        if (a_forceFresh || now - s_lastPickTime >= kRepickInterval) {
-            s_lastPickTime = now;
-            s_lastPick = {};
-            if (auto* lists = RE::ProcessLists::GetSingleton()) {
-                std::vector<RE::ActorHandle> candidates(lists->highActorHandles.begin(), lists->highActorHandles.end());
-                const auto* settings = Settings::GetSingleton();
-                const float range = settings ? static_cast<float>(settings->icLookAtRange) : kDefaultDistance;
-                TargetPicker::Options options{ range, kMaxAngleDegrees, false };
-                options.current = a_current;
-                s_lastPick = TargetPicker::PickBest(candidates, options).actor;
-            }
-        }
-        const RE::NiPointer<RE::Actor> actor = s_lastPick.get();
-        return actor.get();
-    }
-}
-
-RE::Actor* GetLockedTargetFromTrueHUD(RE::ActorHandle a_current = {}, bool a_forceFresh = false) {
-    if (auto tdmTarget = GetCurrentTDMTarget()) {
-        return tdmTarget;
-    }
-
-    if (auto cs = GetCrosshairTarget()) {
-        return cs;
-    }
-
-    return InspectAim::Pick(a_current, a_forceFresh);
 }
 
 std::function<void(uint32_t)> g_hkCaptureCb = nullptr;
@@ -226,9 +158,6 @@ private:
     bool isStatsVisible = false;
     RE::ActorHandle lastTarget;
     
-    std::chrono::steady_clock::time_point lastUpdateTime;
-    static constexpr std::chrono::milliseconds UPDATE_COOLDOWN{50};
-    
     std::chrono::steady_clock::time_point lastFrameTime;
     RE::TESImageSpaceModifier* activeISM = nullptr;
     
@@ -254,30 +183,24 @@ public:
     // Shared by the Inspect hotkey and API v2 so target/ISM state stays in sync. Caller handles the menu gate.
     PartySheetAPI::APIResult OpenInspect() {
         auto* settings = Settings::GetSingleton();
-        RE::Actor* target = GetLockedTargetFromTrueHUD({}, true);
-        if (!settings || !target) {
+        if (!settings || !settings->icEnabled || PlayerStatus::GetTransformState() != PlayerStatus::TransformState::None)
+            return PartySheetAPI::APIResult::Refused_Unavailable;
+
+        TargetFocus::OpenCard();
+        TargetFocus::UpdateNow(true);
+        const RE::NiPointer<RE::Actor> target = TargetFocus::Get().actor.get();
+        if (!target) {
+            TargetFocus::CloseCard();
             isStatsVisible = false;
             lastTarget = RE::ActorHandle();
             return PartySheetAPI::APIResult::Refused_Unavailable;
         }
 
-        if (settings->requireAlteration == 1) {
-            auto player = RE::PlayerCharacter::GetSingleton();
-            if (player) {
-                float alterationLevel = player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kAlteration);
-                if (alterationLevel < static_cast<float>(settings->requiredAlterationLevel)) {
-                    RE::SendHUDMessage::ShowHUDMessage(LocalizationManager::Get("InspectCard.LowAlterationEssence").c_str());
-                    return PartySheetAPI::APIResult::Refused_Unavailable;
-                }
-            }
-        }
-
-        if (PlayerStatus::GetTransformState() != PlayerStatus::TransformState::None)
-            return PartySheetAPI::APIResult::Refused_Unavailable;
-
-        InspectCard::Show(target);
+        InspectCard::Show(target.get());
+        EnemyKnowledge::RecordInspect(target->GetHandle(), InspectCard::CurrentRevealStage());
         isStatsVisible = true;
         lastTarget = target->GetHandle();
+        StaticPortrait::RequestInspectShot(target.get());
 
         if (settings->requireAlteration == 1) {
             StartImmersiveEffect();
@@ -288,10 +211,50 @@ public:
 
     void CloseInspect() {
         PlayUISound("UIMenuCancel");
+        HideInspect();
+    }
+
+    void HideInspect() {
         InspectCard::Hide();
         isStatsVisible = false;
         lastTarget = RE::ActorHandle();
         StopImmersiveEffect();
+        TargetFocus::CloseCard();
+    }
+
+    void OnFocusChanged(const TargetFocus::Focus&, const TargetFocus::Focus& a_now) {
+        if (!isStatsVisible && !InspectCard::IsVisible()) return;
+        const RE::NiPointer<RE::Actor> actor = a_now.actor.get();
+        if (!actor) {
+            if (!ImGuiRenderer::IsVisible()) HideInspect();
+            return;
+        }
+        if (actor->GetHandle() == lastTarget) return;
+        InspectCard::SetTargetActor(actor.get());
+        EnemyKnowledge::RecordInspect(actor->GetHandle(), InspectCard::CurrentRevealStage());
+        lastTarget = actor->GetHandle();
+        StaticPortrait::PrioritizeShot(actor.get());
+        if (a_now.source == TargetFocus::Source::Card) PlayUISound("UIMenuOK");
+    }
+
+    void ToggleTargetLock() {
+        const auto focus = TargetFocus::Get();
+        if (focus.source == TargetFocus::Source::TdmLock) return;
+        if (focus.source == TargetFocus::Source::Lock) {
+            TargetFocus::Unlock();
+            TargetFocus::UpdateNow(false);
+            PlayUISound("UIMenuCancel");
+            return;
+        }
+        const auto* settings = Settings::GetSingleton();
+        if (!settings || !settings->icTargetLock) return;
+        TargetFocus::UpdateNow(true);
+        const auto fresh = TargetFocus::Get();
+        const RE::NiPointer<RE::Actor> target = fresh.actor.get();
+        if (!target || !TargetFocus::CanLock(target.get()) || !TargetFocus::Lock(target->GetHandle())) return;
+        TargetFocus::UpdateNow(false);
+        StaticPortrait::RequestInspectShot(target.get());
+        PlayUISound("UIFavorite");
     }
 
     RE::BSEventNotifyControl ProcessEvent(RE::InputEvent* const* ev, RE::BSTEventSource<RE::InputEvent*>*) override {
@@ -330,10 +293,7 @@ public:
         
         if (isStatsVisible || InspectCard::IsVisible()) {
             if (MenuUtils::IsBlockingMenuOpen()) {
-                InspectCard::Hide();
-                isStatsVisible = false;
-                lastTarget = RE::ActorHandle();
-                StopImmersiveEffect();
+                HideInspect();
                 return RE::BSEventNotifyControl::kContinue;
             }
 
@@ -342,51 +302,10 @@ public:
                 if (player) {
                     float currentMagicka = player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kMagicka);
                     if (currentMagicka <= 0.0f) {
-                        InspectCard::Hide();
-                        isStatsVisible = false;
-                        lastTarget = RE::ActorHandle();
-                        StopImmersiveEffect();
+                        HideInspect();
                         RE::SendHUDMessage::ShowHUDMessage(LocalizationManager::Get("InspectCard.ConcentrationFades").c_str());
                         return RE::BSEventNotifyControl::kContinue;
                     }
-                }
-            }
-
-            bool isOpeningSettings = false;
-            if (auto e = *ev) {
-                if (e->GetEventType() == RE::INPUT_EVENT_TYPE::kButton) {
-                    if (auto* btn = e->AsButtonEvent()) {
-                        if (btn->IsDown() && IsHotkeyDevice(btn->GetDevice())) {
-                            uint32_t keyCode = KeycodeFromScancode(btn->GetIDCode(), btn->GetDevice());
-                            if (keyCode == static_cast<uint32_t>(settings->menuSettingsKey)) {
-                                isOpeningSettings = true;
-                            }
-                        }
-                    }
-                }
-            }
-
-            RE::Actor* actor = GetLockedTargetFromTrueHUD(lastTarget);
-
-            if (!actor) {
-                if (!ImGuiRenderer::IsVisible() && !isOpeningSettings) {
-                    InspectCard::Hide();
-                    isStatsVisible = false;
-                    lastTarget = RE::ActorHandle();
-                    StopImmersiveEffect();
-                }
-            } else {
-                auto currentHandle = actor->GetHandle();
-                if (currentHandle != lastTarget) {
-                    auto now = std::chrono::steady_clock::now();
-                    if (now - lastUpdateTime < UPDATE_COOLDOWN) {
-                        return RE::BSEventNotifyControl::kContinue;
-                    }
-                    lastUpdateTime = now;
-                    
-                    InspectCard::SetTargetActor(actor);
-                    lastTarget = currentHandle;
-                    PlayUISound("UIMenuOK");
                 }
             }
         }
@@ -580,6 +499,14 @@ private:
             return RE::BSEventNotifyControl::kContinue;
         }
 
+        if ((IsHotkeyDevice(btn->GetDevice()) || btn->GetDevice() == RE::INPUT_DEVICE::kMouse) &&
+            settings->targetLockHotkey >= 1 &&
+            keyCode == static_cast<uint32_t>(settings->targetLockHotkey) &&
+            ModifierMatches(settings->targetLockModifier)) {
+            if (!MenuUtils::IsBlockingMenuOpen()) ToggleTargetLock();
+            return RE::BSEventNotifyControl::kContinue;
+        }
+
         // HOTKEY: Toggle InspectCard UI (with modifier key support)
         if (IsHotkeyDevice(btn->GetDevice()) &&
             settings->inspectCardHotkey >= 1 &&
@@ -687,6 +614,7 @@ public:
 static void SaveCallback(SKSE::SerializationInterface* serde) {
     FollowerCombatHold::OnGameSave(serde);
     SurvivalState::OnGameSave(serde);
+    EnemyKnowledge::OnGameSave(serde);
 }
 
 static void LoadCallback(SKSE::SerializationInterface* serde) {
@@ -694,6 +622,7 @@ static void LoadCallback(SKSE::SerializationInterface* serde) {
     while (serde->GetNextRecordInfo(type, version, length)) {
         if (type == FollowerCombatHold::kRecordType) FollowerCombatHold::LoadRecord(serde, version, length);
         else if (type == SurvivalState::kRecordType) SurvivalState::LoadRecord(serde, version, length);
+        else if (type == EnemyKnowledge::kRecordType) EnemyKnowledge::LoadRecord(serde, version, length);
         else logger::warn("Unknown cosave record {:08X} skipped", type);
     }
 }
@@ -701,6 +630,7 @@ static void LoadCallback(SKSE::SerializationInterface* serde) {
 static void RevertCallback(SKSE::SerializationInterface*) {
     FollowerCombatHold::Clear();
     SurvivalState::Clear();
+    EnemyKnowledge::Clear();
     EnemyList::Clear();
     CombatTarget::Clear();
     EnemyTargetData::Clear();
@@ -712,7 +642,7 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
     SKSE::Init(skse, {
         .log = false,
         .trampoline = true,
-        .trampolineSize = 14 * 2
+        .trampolineSize = 14 * 4
     });
 
     wchar_t* documentsPath = nullptr;
@@ -782,6 +712,7 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                     PartySheetV2Camera::RegisterSmoothCam();
                     ImGuiRenderer::Install();
                     InputHooks::InstallInputHooks();
+                    InspectCameraLock::InstallFrameHook();
                     PNGIIBridge::Init();            // Optional PNG Icon Injector glyph API.
                     LivePortraitsBridge::Init();    // Optional Live Portraits API.
                     break;
@@ -803,6 +734,9 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                     PNGIIBridge::Clear();
                     LivePortraitsBridge::Clear();
                     RecentEquips::Clear();
+                    StaticPortrait::OnLoad();
+                    TargetFocus::OnLoad();
+                    InspectCameraLock::OnLoad();
                     break;
 
                 case SKSE::MessagingInterface::kPostLoadGame:
@@ -823,6 +757,9 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
                     break;
 
                 case SKSE::MessagingInterface::kNewGame:
+                    StaticPortrait::OnLoad();
+                    TargetFocus::OnLoad();
+                    InspectCameraLock::OnLoad();
                     WidgetStableMount::Init();
                     WidgetCollectibles::Init();
                     WidgetPinnedItems::Init();
@@ -840,6 +777,10 @@ extern "C" DLLEXPORT bool SKSEPlugin_Load(const SKSE::LoadInterface* skse) {
 
                 case SKSE::MessagingInterface::kDataLoaded:
                     AllyEvents::RegisterEventSinks();
+                    PhantasmStills::Init();
+                    TargetFocus::OnChange([](const TargetFocus::Focus& a_old, const TargetFocus::Focus& a_now) {
+                        g_inputHandler.OnFocusChanged(a_old, a_now);
+                    });
 
                     InventoryEvents::RegisterEventSinks();
                     
